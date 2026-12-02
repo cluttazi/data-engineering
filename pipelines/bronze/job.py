@@ -110,7 +110,20 @@ def _write_batch(
     (a mid-batch crash can duplicate appends — acceptable for raw bronze,
     deduplicated in silver; a production variant would use txnAppId).
     """
-    classified = parse_envelope(batch).persist()
+    # A structurally valid event for a table not declared in config would
+    # otherwise be counted as read but written nowhere; quarantine it with a
+    # reason instead so every event is accounted for (ADR 004).
+    classified = (
+        parse_envelope(batch)
+        .withColumn(
+            "error_reason",
+            F.coalesce(
+                F.col("error_reason"),
+                F.when(~F.col("entity").isin(*entities), F.lit("unknown_entity")),
+            ),
+        )
+        .persist()
+    )
     try:
         counts.rows_read += classified.count()
 
