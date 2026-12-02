@@ -1,0 +1,26 @@
+table: silver/orders
+layer: silver
+checks:
+  - type: not_null
+    column: order_id
+  - type: not_null
+    column: amount
+  - type: unique
+    columns: [order_id]
+  - type: accepted_values
+    column: order_type
+    values: [purchase, renewal, add_on, shipping_fee, refund]
+  - type: accepted_values
+    column: channel
+    values: [store, marketplace, web, mobile_app]
+  - type: accepted_values
+    column: status
+    values: [completed, pending, cancelled]
+  - type: referential_integrity
+    column: subscription_id
+    ref_table: silver/subscriptions
+    ref_column: subscription_id
+    ref_filter: "is_current = true"
+    severity: warn
+  - type: row_count_between
+    min_rows: 1

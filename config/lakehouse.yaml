@@ -1,0 +1,46 @@
+# Central runtime configuration for the local lakehouse.
+# Every path is relative to the repo root unless absolute.
+#
+# Environment overrides:
+#   LAKEHOUSE_SOURCE_MODE=file|kafka|auto   transport for bronze ingestion
+#   LAKEHOUSE_ROOT=<dir>                    override the lakehouse storage root
+
+source:
+  # file  -> read Debezium-style NDJSON dropped by the CDC simulator (default; no infra needed)
+  # kafka -> read the same events from Redpanda/Kafka (requires `make up`)
+  # auto  -> probe the bootstrap servers with a 1s TCP connect; fall back to file
+  mode: file
+  cdc_landing_dir: data/landing/cdc
+  batch_landing_dir: data/landing/batch
+  kafka:
+    bootstrap_servers: localhost:19092
+    topic_prefix: commerce.cdc
+    starting_offsets: earliest
+
+storage:
+  lakehouse_root: data/lakehouse
+  checkpoints_dir: data/checkpoints
+  exports_dir: data/exports
+  warehouse_db: data/warehouse.duckdb
+  run_dir: data/run
+  reports_dir: data/reports
+
+entities:
+  # CDC-tracked tables of the e-commerce source system.
+  - name: customers
+    primary_key: customer_id
+    scd: type2
+  - name: subscriptions
+    primary_key: subscription_id
+    scd: type2
+  - name: orders
+    primary_key: order_id
+    scd: append_only
+  - name: return_requests
+    primary_key: return_id
+    scd: type2
+
+spark:
+  driver_memory: 3g
+  shuffle_partitions: 8
+  session_timezone: UTC

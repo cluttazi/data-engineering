@@ -1,0 +1,48 @@
+contract: orders
+version: 1
+owner: data-platform@example.com
+description: >
+  Customer orders, append-only. The volume driver of the platform;
+  per-order amounts at personal grain are PII and never surface
+  unaggregated in gold.
+primary_key: [order_id]
+event_time_field: ordered_at
+sla:
+  freshness_hours: 6
+fields:
+  - name: order_id
+    type: string
+    nullable: false
+    description: Stable business key (ORD-*).
+  - name: subscription_id
+    type: string
+    nullable: false
+  - name: amount
+    type: decimal(18,2)
+    nullable: false
+    pii: true
+    pii_category: financial
+  - name: currency
+    type: string
+    nullable: false
+    allowed_values: [JPY, USD, EUR]
+  - name: order_type
+    type: string
+    nullable: false
+    allowed_values: [purchase, renewal, add_on, shipping_fee, refund]
+  - name: ship_to_city
+    type: string
+    nullable: true
+    pii: true
+    pii_category: quasi_identifier
+  - name: channel
+    type: string
+    nullable: false
+    allowed_values: [store, marketplace, web, mobile_app]
+  - name: status
+    type: string
+    nullable: false
+    allowed_values: [completed, pending, cancelled]
+  - name: ordered_at
+    type: timestamp
+    nullable: false
