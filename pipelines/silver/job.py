@@ -11,7 +11,8 @@ from __future__ import annotations
 import sys
 from dataclasses import dataclass
 
-from pyspark.sql import SparkSession
+from delta.tables import DeltaTable
+from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
 from observability.metrics.writer import current_run_id, track_step
@@ -39,6 +40,40 @@ def silver_quarantine_path(config: LakehouseConfig) -> str:
     return str(config.storage.lakehouse_root / "silver" / "quarantine")
 
 
+# Identity of a quarantined event: the same raw line rejected by the same
+# contract version is the same finding, whichever run re-detects it.
+_QUARANTINE_KEY = ("entity", "contract_version", "raw_line")
+
+
+def _record_quarantine(spark: SparkSession, rows: DataFrame, target_path: str) -> None:
+    """Insert-if-absent into silver/quarantine.
+
+    Silver recomputes from the full bronze history every run, so violations
+    are re-detected each time; a plain append would duplicate them on every
+    rerun. Keying on (entity, contract_version, raw_line) keeps the job
+    idempotent while still recording an event again if a newer contract
+    version rejects it.
+    """
+    deduped = rows.dropDuplicates(list(_QUARANTINE_KEY))
+    if not DeltaTable.isDeltaTable(spark, target_path):
+        (
+            deduped.write.format("delta")
+            .mode("append")
+            .option("mergeSchema", "true")
+            .partitionBy("quarantine_date")
+            .save(target_path)
+        )
+        return
+    condition = " AND ".join(f"t.{col} = s.{col}" for col in _QUARANTINE_KEY)
+    (
+        DeltaTable.forPath(spark, target_path)
+        .alias("t")
+        .merge(deduped.alias("s"), condition)
+        .whenNotMatchedInsertAll()
+        .execute()
+    )
+
+
 def _process_entity(
     spark: SparkSession,
     config: LakehouseConfig,
@@ -55,13 +90,7 @@ def _process_entity(
 
     quarantined = result.quarantined.count()
     if quarantined:
-        (
-            result.quarantined.write.format("delta")
-            .mode("append")
-            .option("mergeSchema", "true")
-            .partitionBy("quarantine_date")
-            .save(silver_quarantine_path(config))
-        )
+        _record_quarantine(spark, result.quarantined, silver_quarantine_path(config))
 
     target = silver_table_path(config, entity.name)
     if entity.scd == "type2":
