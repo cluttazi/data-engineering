@@ -37,7 +37,13 @@ Two honest reasons:
 - **Screening flags**: `large_order_flag` (threshold), `high_velocity_flag`
   (daily count), and `split_order_flag` — 3+ orders in the
   85%-to-100%-of-threshold band in one day, a basket split to dodge manual review.
-  Thresholds are constants here; production would source them per currency.
+  Thresholds are JPY constants here; production would source them from
+  reference data.
+- **One currency before any arithmetic**: orders arrive in JPY, USD or EUR,
+  so every amount is converted to JPY with the latest `fx_rates` quote
+  (`bronze/batch/fx_rates`) before sums and thresholds. Orders without a
+  usable rate are counted in `unconverted_order_count`, never silently
+  dropped from the totals.
 - **Java 21**: forked tests carry the full `--add-opens` set Spark needs on
   modern JVMs (spark-submit injects these itself, sbt must not).
 
