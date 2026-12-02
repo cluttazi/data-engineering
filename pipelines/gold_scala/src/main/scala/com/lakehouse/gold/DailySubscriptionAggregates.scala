@@ -5,8 +5,9 @@ import org.apache.spark.sql.{DataFrame, SparkSession}
 
 /** Gold aggregation: per-subscription daily order metrics with fraud-screening flags.
   *
-  * Reads the silver layer (current SCD2 versions only), aggregates orders per subscription and
-  * order date, and derives three screening flags modeled on common order-fraud rules:
+  * Reads the silver layer (current SCD2 versions only), converts every order to JPY with the latest
+  * `fx_rates` batch feed, aggregates per subscription and order date, and derives three screening
+  * flags modeled on common order-fraud rules:
   *
   *   - `large_order_flag`: any single order at or above the manual-review threshold
   *   - `high_velocity_flag`: unusually many orders in one day
@@ -18,13 +19,16 @@ import org.apache.spark.sql.{DataFrame, SparkSession}
   */
 object DailySubscriptionAggregates {
 
-  /** Manual-review threshold; amounts are normalized upstream so a single cutoff is acceptable for
-    * the demo. Production would resolve thresholds per currency from reference data.
+  /** Manual-review threshold in JPY. Orders arrive in their own currency (JPY/USD/EUR), so amounts
+    * are converted to JPY here before any sum or threshold; a single cutoff is then meaningful.
     */
   val LargeOrderThreshold: Double = 700000.0
   val SplitOrderLow: Double       = 0.85 * LargeOrderThreshold
   val HighVelocityCount: Int      = 6
   val SplitOrderMinOrders: Int    = 3
+
+  /** Reporting currency; `fx_rates` quotes every other currency against it. */
+  val BaseCurrency: String = "JPY"
 
   /** Order types that move money back to the customer. */
   val RefundTypes: Seq[String] = Seq("refund")
@@ -52,8 +56,9 @@ object DailySubscriptionAggregates {
       val subscriptions = spark.read.format("delta").load(s"$silver/subscriptions")
       val customers     = spark.read.format("delta").load(s"$silver/customers")
       val orders        = spark.read.format("delta").load(s"$silver/orders")
+      val fxRates = spark.read.format("delta").load(s"${args.lakehouseRoot}/bronze/batch/fx_rates")
 
-      val result   = aggregate(subscriptions, customers, orders, args.runId)
+      val result   = aggregate(subscriptions, customers, orders, fxRates, args.runId)
       val goldPath = s"${args.lakehouseRoot}/gold/subscription_daily_metrics"
       result.write
         .format("delta")
@@ -86,6 +91,7 @@ object DailySubscriptionAggregates {
       subscriptions: DataFrame,
       customers: DataFrame,
       orders: DataFrame,
+      fxRates: DataFrame,
       runId: String
   ): DataFrame = {
     val currentSubscriptions = subscriptions
@@ -96,10 +102,24 @@ object DailySubscriptionAggregates {
       .filter(col("is_current"))
       .select(col("customer_id"), col("segment"), col("loyalty_tier"))
 
+    // Latest quote per currency (the batch feed may hold several business dates).
+    val latestRates = fxRates
+      .filter(col("base_currency") === BaseCurrency)
+      .groupBy(col("quote_currency"))
+      .agg(max_by(col("rate"), col("business_date")).as("fx_rate"))
+
+    // rate = units of quote currency per 1 JPY, so JPY = amount / rate. try_divide keeps ANSI mode
+    // from failing the job on a zero rate; an order with no usable rate gets a null amount and is
+    // counted in `unconverted_order_count` instead of silently vanishing from the totals.
     val live = orders
       .filter(col("status") =!= "cancelled")
       .withColumn("order_date", to_date(col("ordered_at")))
-      .withColumn("amount_d", col("amount").cast("double"))
+      .join(latestRates, col("currency") === col("quote_currency"), "left")
+      .withColumn(
+        "amount_d",
+        when(col("currency") === BaseCurrency, col("amount").cast("double"))
+          .otherwise(try_divide(col("amount").cast("double"), col("fx_rate")))
+      )
 
     val isRefund = col("order_type").isin(RefundTypes: _*)
 
@@ -111,6 +131,7 @@ object DailySubscriptionAggregates {
         sum(when(isRefund, col("amount_d")).otherwise(0.0)).as("total_refunds"),
         max(col("amount_d")).as("max_order_amount"),
         countDistinct(col("channel")).as("distinct_channels"),
+        sum(when(col("amount_d").isNull, 1).otherwise(0)).as("unconverted_order_count"),
         sum(when(col("amount_d") >= LargeOrderThreshold, 1).otherwise(0)).as("large_order_count"),
         sum(
           when(col("amount_d") >= SplitOrderLow && col("amount_d") < LargeOrderThreshold, 1)
@@ -139,6 +160,7 @@ object DailySubscriptionAggregates {
         col("net_sales"),
         col("max_order_amount"),
         col("distinct_channels"),
+        col("unconverted_order_count"),
         col("large_order_flag"),
         col("high_velocity_flag"),
         col("split_order_flag"),
