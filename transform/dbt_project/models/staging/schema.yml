@@ -68,7 +68,13 @@ models:
         data_tests: [unique, not_null]
 
   - name: stg_fx_rates
-    description: Deduplicated FX rates vs JPY.
+    description: FX rate history vs JPY, one row per (quote_currency, business_date).
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "quote_currency || '|' || cast(business_date as varchar)"
     columns:
       - name: quote_currency
-        data_tests: [unique, not_null]
+        data_tests: [not_null]
+      - name: business_date
+        data_tests: [not_null]

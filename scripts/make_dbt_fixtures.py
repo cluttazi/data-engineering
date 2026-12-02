@@ -235,12 +235,18 @@ def build_fixtures(out_root: Path) -> None:
                 "base_currency": "JPY",
                 "quote_currency": quote,
                 "rate": rate,
-                "business_date": "2026-01-01",
+                "business_date": business_date,
                 "_source_file": "fixture.parquet",
                 "_run_id": "fixture",
                 "_ingest_ts": TS,
             }
-            for quote, rate in [("USD", 0.0064), ("EUR", 0.0059)]
+            # Two business dates for USD, as a daily feed produces: models must
+            # pick one rate per currency, not fan orders out per date.
+            for quote, rate, business_date in [
+                ("USD", 0.0064, "2026-01-01"),
+                ("USD", 0.0062, "2025-12-31"),
+                ("EUR", 0.0059, "2026-01-01"),
+            ]
         ],
     )
 
