@@ -1,0 +1,11 @@
+table: gold/subscription_daily_metrics
+layer: gold
+checks:
+  - type: not_null
+    column: subscription_id
+  - type: not_null
+    column: order_date
+  - type: unique
+    columns: [subscription_id, order_date]
+  - type: row_count_between
+    min_rows: 1

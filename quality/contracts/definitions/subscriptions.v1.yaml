@@ -1,0 +1,43 @@
+contract: subscriptions
+version: 1
+owner: data-platform@example.com
+description: >
+  Customer subscription (membership plan) state captured via CDC. Store
+  credit is a point-in-time snapshot maintained by the billing system;
+  historized as SCD2 in silver so credit history is queryable.
+primary_key: [subscription_id]
+event_time_field: updated_at
+sla:
+  freshness_hours: 24
+fields:
+  - name: subscription_id
+    type: string
+    nullable: false
+    description: Stable business key (SUB-*).
+  - name: customer_id
+    type: string
+    nullable: false
+    description: Owning customer; referential integrity checked by DQ suite.
+  - name: plan
+    type: string
+    nullable: false
+    allowed_values: [basic, standard, premium]
+  - name: currency
+    type: string
+    nullable: false
+    allowed_values: [JPY, USD, EUR]
+  - name: store_credit
+    type: decimal(18,2)
+    nullable: false
+    pii: true
+    pii_category: financial
+  - name: status
+    type: string
+    nullable: false
+    allowed_values: [active, paused, cancelled]
+  - name: started_at
+    type: timestamp
+    nullable: false
+  - name: updated_at
+    type: timestamp
+    nullable: false

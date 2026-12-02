@@ -1,0 +1,74 @@
+version: 2
+
+models:
+  - name: stg_customers
+    description: Current (is_current, not deleted) customer versions from the SCD2 history.
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+      - name: segment
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [consumer, business, enterprise]
+      - name: loyalty_tier
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [standard, plus, vip]
+
+  - name: stg_subscriptions
+    description: Current subscription versions.
+    columns:
+      - name: subscription_id
+        data_tests: [unique, not_null]
+      - name: customer_id
+        data_tests:
+          - not_null
+          - relationships:
+              # warn, not error: an orphaned subscription here almost always means
+              # the customer's insert event was quarantined upstream (corrupt
+              # CDC payload) — a data-quality signal for the DQ suite and the
+              # incident agent, not a reason to block the analytics build.
+              config:
+                severity: warn
+              arguments:
+                to: ref('stg_customers')
+                field: customer_id
+
+  - name: stg_orders
+    description: Customer orders (append-only).
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: subscription_id
+        data_tests: [not_null]
+
+  - name: stg_return_requests
+    description: Current return request state.
+    columns:
+      - name: return_id
+        data_tests: [unique, not_null]
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [submitted, under_review, approved, rejected]
+
+  - name: stg_stores
+    description: Deduplicated store reference data.
+    columns:
+      - name: store_id
+        data_tests: [unique, not_null]
+
+  - name: stg_products
+    description: Deduplicated product catalog.
+    columns:
+      - name: product_code
+        data_tests: [unique, not_null]
+
+  - name: stg_fx_rates
+    description: Deduplicated FX rates vs JPY.
+    columns:
+      - name: quote_currency
+        data_tests: [unique, not_null]

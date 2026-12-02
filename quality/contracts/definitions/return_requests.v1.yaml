@@ -1,0 +1,48 @@
+contract: return_requests
+version: 1
+owner: customer-care@example.com
+description: >
+  Return request workflow state captured via CDC. Requests advance
+  submitted -> under_review -> approved/rejected; rejected requests may
+  be erased (op=d) under data-minimization policy, which silver records as
+  a closed SCD2 chain.
+primary_key: [return_id]
+event_time_field: updated_at
+sla:
+  freshness_hours: 24
+fields:
+  - name: return_id
+    type: string
+    nullable: false
+    description: Stable business key (RET-*).
+  - name: customer_id
+    type: string
+    nullable: false
+  - name: reason
+    type: string
+    nullable: false
+    allowed_values: [damaged, wrong_item, not_as_described, changed_mind]
+  - name: amount
+    type: decimal(18,2)
+    nullable: false
+    pii: true
+    pii_category: financial
+  - name: item_count
+    type: integer
+    nullable: false
+  - name: status
+    type: string
+    nullable: false
+    allowed_values: [submitted, under_review, approved, rejected]
+  - name: fraud_score
+    type: integer
+    nullable: true
+    pii: true
+    pii_category: sensitive
+    description: Return-abuse risk score (0-100) at request time; evaluative data about a person.
+  - name: submitted_at
+    type: timestamp
+    nullable: false
+  - name: updated_at
+    type: timestamp
+    nullable: false
