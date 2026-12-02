@@ -111,6 +111,23 @@ seed, byte-identical output):
 
 dbt marts: `dim_customers`, `fct_orders`, `mart_returns_funnel`.
 
+## Languages
+
+Share of the hand-written code, by non-blank lines (5,808 lines total;
+`uv.lock`, YAML config/contracts and Markdown docs excluded):
+
+| Language | Lines | Share | Used for |
+|---|---:|---:|---|
+| Python | 4,726 | 81.4% | Ingestion, bronze/silver Spark pipelines (PySpark), contracts, DQ framework, governance rendering, observability, RAG + incident agent, orchestration, tests |
+| Scala | 440 | 7.6% | Gold-layer Spark job, its metrics writer and ScalaTest suite (`pipelines/gold_scala`) |
+| HCL (Terraform) | 299 | 5.1% | Optional Databricks + Unity Catalog deployment on AWS (`platform/terraform`) |
+| SQL | 217 | 3.7% | dbt staging and mart models (DuckDB) and the Postgres source schema |
+| Makefile | 72 | 1.2% | Task runner: demo, individual stages, quality gates |
+| Shell | 54 | 0.9% | sbt bootstrap and the gold `spark-submit` wrapper (`scripts/`) |
+
+Declarative YAML (pipeline config, data contracts, DQ suites, grants, dbt
+schemas) adds about 700 more lines, and the Markdown docs about 1,200.
+
 ## Common commands
 
 | Command | What it does |
