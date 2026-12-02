@@ -1,0 +1,46 @@
+# lakehouse-platform
+
+> Local-first data-pipelines reference project: Debezium-style CDC events for a synthetic e-commerce domain flow through a Delta Lake medallion architecture (bronze streaming with quarantine, contract-enforced SCD2 silver, Scala gold job) into dbt marts on DuckDB, with data quality, governance-as-code, run metrics, an offline RAG pipeline and a deterministic incident agent. Runs on one machine with Python 3.11, Java 21 and uv; `make demo` runs everything, `make check` runs every quality gate.
+
+Read AGENTS.md first if you are an agent that will change code: it has the commands, the repository map, the data model and the invariants that must not break.
+
+## Start here
+
+- [AGENTS.md](AGENTS.md): instructions for AI agents (commands, repo map, data model, hard rules, recipes, gotchas)
+- [README.md](README.md): human overview, quickstart, configuration, adapting to your own domain
+- [Architecture](docs/architecture.md): data flow narrative and local-to-production mapping
+
+## Design decisions (ADRs)
+
+- [001 COPY INTO vs Auto Loader](docs/adr/001-copy-into-vs-auto-loader.md): explicit file ledger for batch loads
+- [002 SCD2 MERGE vs overwrite](docs/adr/002-scd2-merge-vs-overwrite.md): history via recompute-then-merge
+- [003 DuckDB + Parquet export for dbt](docs/adr/003-duckdb-parquet-export-for-dbt.md): hermetic analytics hand-off
+- [004 Quarantine vs fail-fast](docs/adr/004-quarantine-vs-fail-fast.md): bad records isolated, bad systems fail
+- [005 Custom DQ vs Great Expectations](docs/adr/005-custom-dq-vs-great-expectations.md)
+- [006 File vs Kafka dual-mode transport](docs/adr/006-file-vs-kafka-dual-mode-transport.md)
+- [007 ANSI mode on](docs/adr/007-ansi-mode-on.md)
+
+## Modules
+
+- [CDC simulator](ingestion/cdc_simulator/README.md): seeded, deterministic Debezium envelopes
+- [Batch landing](ingestion/batch_landing/README.md): CSV/JSON/Parquet reference drops
+- [Gold (Scala)](pipelines/gold_scala/README.md): daily subscription metrics with fraud-screening flags
+- [dbt project](transform/dbt_project/README.md): staging and PII-minimized marts
+- [Data contracts](quality/contracts/README.md): versioned YAML schemas, compatibility rules
+- [Data quality](quality/expectations/README.md): declarative suites, severities, results as data
+- [Unity Catalog governance](governance/unity_catalog/README.md): grants-as-code, generated PII tags
+- [Compliance mapping](governance/compliance/README.md): GDPR / SOC 2-style controls
+- [RAG pipeline](ai/rag_pipeline/README.md): offline retrieval with citations
+- [Incident agent](ai/agents/README.md): deterministic detection, optional LLM narration
+- [Terraform](platform/terraform/README.md): optional Databricks + Unity Catalog on AWS
+
+## Key source files
+
+- [config/lakehouse.yaml](config/lakehouse.yaml): entities, paths, Spark settings
+- [Contracts](quality/contracts/definitions/): one YAML per entity version, the schema source of truth
+- [Makefile](Makefile): every runnable task and quality gate
+
+## Optional
+
+- [Agent skills](.claude/skills/): step-by-step playbooks (add an entity, audit data quality)
+- [LICENSE](LICENSE): MIT

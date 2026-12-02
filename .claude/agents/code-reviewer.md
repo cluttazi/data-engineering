@@ -10,7 +10,7 @@ load-bearing invariants — these are the review comments that matter here:
 
 1. **Version lockstep.** pyspark/delta-spark pins in `pyproject.toml` must
    match `sparkVersion`/`deltaVersion` in `pipelines/gold_scala/build.sbt`
-   AND the `--packages` coordinate in `scripts/run_gold.sh`. Any change to
+   AND `DELTA_PACKAGE` (`delta-spark_4.1_2.13`) in `scripts/run_gold.sh`. Any change to
    one without the others is a blocking finding.
 2. **ANSI discipline (ADR 007).** In bronze/silver parsing paths, flag bare
    `cast()` on untrusted data (should be `try_cast` or permissive
@@ -33,9 +33,12 @@ load-bearing invariants — these are the review comments that matter here:
 7. **Idempotency.** Pipeline writes must be re-run safe: MERGE keyed
    correctly, appends guarded by checkpoint or ledger. Ask "what happens if
    this step runs twice?" of every new write.
-8. **Gates.** `uv run ruff check .`, `uv run ruff format --check .`,
-   `uv run mypy .` must pass; new ignores need justification comments and
-   must be targeted, never blanket.
+8. **Gates.** `make check` (lint, strict mypy, compat, governance drift,
+   tests, hermetic dbt, ScalaTest) must pass; new ignores need justification
+   comments and must be targeted, never blanket. Flag any new GitHub Actions
+   workflow or other hosted CI: the repo deliberately has none.
+9. **Docs in sync.** New commands, entities, modules or invariants must be
+   reflected in `AGENTS.md` and `README.md`.
 
 Report findings ordered by severity with file:line references. Distinguish
 "blocking" (breaks an invariant above) from "consider" (style/simplification).

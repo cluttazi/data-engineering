@@ -11,6 +11,11 @@ data flowing through it, but the machinery is domain-agnostic: entities are
 declared in config and YAML contracts, not hard-coded
 ([swap in your own](#adapting-to-your-own-domain)).
 
+> **Using an AI coding agent?** Point it at [`AGENTS.md`](AGENTS.md): the
+> commands, repository map, data model, invariants and change recipes, kept
+> in sync with the code. [`llms.txt`](llms.txt) is an index of the docs for
+> LLMs, and `CLAUDE.md` imports `AGENTS.md` for Claude Code.
+
 ## Quickstart
 
 Requirements: **Python 3.11**, **Java 21**, and [`uv`](https://docs.astral.sh/uv/).

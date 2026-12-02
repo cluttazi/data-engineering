@@ -44,7 +44,7 @@ mirror it in `platform/docker/initdb/01_commerce_schema.sql`.
 - Add key tests in `models/staging/schema.yml` (`unique`, `not_null` on the
   PK; `accepted_values` with `arguments:` for enums).
 - Update `scripts/make_dbt_fixtures.py` with a minimal fixture table
-  (include the SCD2 metadata columns) or the hermetic CI dbt job breaks.
+  (include the SCD2 metadata columns) or `make dbt-fixtures` breaks.
 
 ## 5. DQ suite
 
@@ -56,10 +56,12 @@ policy (see ADR 004).
 ## 6. Governance regeneration + verification
 
 ```bash
-uv run python -m governance.unity_catalog.render   # PII tags from the new contract
-uv run python -m quality.contracts.compat
-make lint && make test
+make governance                                    # PII tags from the new contract (commit the diff)
+make check                                         # every gate
 make clean && make demo                            # entity flows end-to-end
 ```
+
+Finally, add the entity to the data-model table in `AGENTS.md` and to the
+sample-domain table in `README.md`.
 
 Commit as `feat(<entity>): add <entity> entity across contract, pipelines, dbt, and dq`.
