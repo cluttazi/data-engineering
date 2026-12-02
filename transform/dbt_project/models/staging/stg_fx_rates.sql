@@ -1,3 +1,6 @@
+-- FX rate history: one row per (quote_currency, business_date), keeping the
+-- latest ingest when the batch feed re-sends a day. Consumers that need a
+-- single rate per currency must pick one explicitly (see fct_orders).
 select
     base_currency,
     quote_currency,
