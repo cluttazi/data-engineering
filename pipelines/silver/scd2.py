@@ -25,10 +25,22 @@ regulated environments exist to keep.
 from __future__ import annotations
 
 from delta.tables import DeltaTable
-from pyspark.sql import DataFrame, SparkSession, Window
+from pyspark.sql import Column, DataFrame, SparkSession, Window
 from pyspark.sql import functions as F
 
 from quality.contracts.models import Contract
+
+
+def _create_table(rows: DataFrame, target_path: str, lineage_on: bool) -> None:
+    """First write. With lineage on, the table is born with row tracking + CDF,
+    which the edge builder needs and which cannot be added retroactively to
+    row ids already handed out."""
+    writer = rows.write.format("delta").mode("overwrite")
+    if lineage_on:
+        writer = writer.option("delta.enableRowTracking", "true").option(
+            "delta.enableChangeDataFeed", "true"
+        )
+    writer.save(target_path)
 
 
 def build_version_rows(events: DataFrame, contract: Contract) -> DataFrame:
@@ -49,8 +61,20 @@ def build_version_rows(events: DataFrame, contract: Contract) -> DataFrame:
         .withColumn("next_op", F.lead("op").over(window))
         .withColumn("next_ts_ms", F.lead("ts_ms").over(window))
     )
+    lineage_on = "_lin_event_id" in events.columns
+    if lineage_on:
+        # The event that closes a version (next version, or a delete) is the
+        # second half of "which events explain this row".
+        ordered = ordered.withColumn(
+            "_lin_closed_by_event_id", F.lead("_lin_event_id").over(window)
+        )
 
     versions = ordered.filter(F.col("op").isin("c", "u", "r"))
+    lineage_cols = (
+        [F.col("_lin_event_id"), F.col("_lin_closed_by_event_id"), F.col("_lin_key_hash")]
+        if lineage_on
+        else []
+    )
     return (
         versions.select(
             F.col("business_key"),
@@ -60,6 +84,7 @@ def build_version_rows(events: DataFrame, contract: Contract) -> DataFrame:
             (F.col("next_ts_ms").isNull()).alias("is_current"),
             (F.col("next_op") == "d").alias("closed_by_delete"),
             F.col("run_id").alias("_run_id"),
+            *lineage_cols,
         )
         .withColumn("is_deleted", F.coalesce(F.col("closed_by_delete"), F.lit(False)))
         .drop("closed_by_delete")
@@ -76,10 +101,19 @@ def merge_scd2(
     place and never duplicates versions.
     """
     n_versions = version_rows.count()
+    lineage_on = "_lin_event_id" in version_rows.columns
     if not DeltaTable.isDeltaTable(spark, target_path):
-        (version_rows.write.format("delta").mode("overwrite").save(target_path))
+        _create_table(version_rows, target_path, lineage_on)
         return n_versions
 
+    refreshed: dict[str, str | Column] = {
+        "valid_to": "s.valid_to",
+        "is_current": "s.is_current",
+        "is_deleted": "s.is_deleted",
+    }
+    if lineage_on:
+        # A late event can change which event closes an existing version.
+        refreshed["_lin_closed_by_event_id"] = "s._lin_closed_by_event_id"
     target = DeltaTable.forPath(spark, target_path)
     (
         target.alias("t")
@@ -87,13 +121,7 @@ def merge_scd2(
             version_rows.alias("s"),
             "t.business_key = s.business_key AND t.valid_from = s.valid_from",
         )
-        .whenMatchedUpdate(
-            set={
-                "valid_to": "s.valid_to",
-                "is_current": "s.is_current",
-                "is_deleted": "s.is_deleted",
-            }
-        )
+        .whenMatchedUpdate(set=refreshed)
         .whenNotMatchedInsertAll()
         .execute()
     )
@@ -112,7 +140,7 @@ def append_only_merge(
     deduped = rows.dropDuplicates([key])
     n_rows = deduped.count()
     if not DeltaTable.isDeltaTable(spark, target_path):
-        deduped.write.format("delta").mode("overwrite").save(target_path)
+        _create_table(deduped, target_path, "_lin_event_id" in deduped.columns)
         return n_rows
 
     target = DeltaTable.forPath(spark, target_path)

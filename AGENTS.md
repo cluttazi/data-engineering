@@ -61,7 +61,7 @@ Actions or other hosted CI.
 | `quality/expectations/` | DQ framework (`checks.py`, `runner.py`) and `suites/*.yaml` | Python/YAML |
 | `transform/dbt_project/` | dbt `staging/` + `marts/` models over Parquet exports | SQL |
 | `governance/unity_catalog/` | `grants.yaml` (source) → `generated/` (derived; never hand-edit) | YAML/Python |
-| `lineage/` | Row-level lineage: event ids, `_lin_*` stamping, `lineage/events` (phase 2 of 7; see its README) | Python |
+| `lineage/` | Row-level lineage: event ids, `_lin_*` stamping, `lineage/events` (phases 2-3 of 7; see its README) | Python |
 | `observability/metrics/` | Metrics table writer, HTML report, Streamlit dashboard | Python |
 | `ai/rag_pipeline/` | Synthetic governance corpus, chunker, hashing embedder, retrieval | Python |
 | `ai/agents/incident_reporter/` | Deterministic detectors + template/Claude narration | Python |

@@ -15,7 +15,13 @@ from delta.tables import DeltaTable
 from pyspark.sql import DataFrame, SparkSession, Window
 from pyspark.sql import functions as F
 
-from lineage.schemas import EVENTS_SCHEMA, STATUS_INGESTED, STATUS_QUARANTINED
+from lineage.schemas import (
+    EVENTS_SCHEMA,
+    STATUS_APPLIED,
+    STATUS_INGESTED,
+    STATUS_LATE_APPLIED,
+    STATUS_QUARANTINED,
+)
 
 
 def lineage_events_path(lakehouse_root: Path) -> str:
@@ -96,3 +102,60 @@ def record_events(spark: SparkSession, events: DataFrame, target_path: str) -> i
     )
     metrics = table.history(1).select("operationMetrics").first()
     return int(metrics["operationMetrics"].get("numTargetRowsInserted", 0)) if metrics else 0
+
+
+def applied_statuses(valid: DataFrame) -> DataFrame:
+    """Status per event that silver accepted: ``applied`` or ``late_applied``.
+
+    An event is *late* when an event that sorts after it in the source order
+    ``(ts_ms, lsn)`` for the same key was ingested strictly earlier: the chain
+    had to be repaired around it. ``valid`` needs the ``_lin_*`` stamp columns
+    plus ``ts_ms`` and ``lsn``.
+    """
+    following = (
+        Window.partitionBy("_lin_key_hash")
+        .orderBy("ts_ms", "lsn")
+        .rowsBetween(1, Window.unboundedFollowing)
+    )
+    return (
+        valid.filter(F.col("_lin_event_id").isNotNull())
+        .withColumn("_next_ingest", F.min("_lin_ingest_ts").over(following))
+        .select(
+            F.col("_lin_event_id").alias("event_id"),
+            F.when(F.col("_next_ingest") < F.col("_lin_ingest_ts"), F.lit(STATUS_LATE_APPLIED))
+            .otherwise(F.lit(STATUS_APPLIED))
+            .alias("status"),
+            F.lit(None).cast("string").alias("quarantine_reason"),
+        )
+        .dropDuplicates(["event_id"])
+    )
+
+
+def quarantined_statuses(quarantined: DataFrame) -> DataFrame:
+    """Status for events silver rejected (needs ``_lin_event_id``, ``violations``)."""
+    return (
+        quarantined.filter(F.col("_lin_event_id").isNotNull())
+        .select(
+            F.col("_lin_event_id").alias("event_id"),
+            F.lit(STATUS_QUARANTINED).alias("status"),
+            F.concat(F.lit("silver:"), F.col("violations")[0]).alias("quarantine_reason"),
+        )
+        .dropDuplicates(["event_id"])
+    )
+
+
+def refine_status(spark: SparkSession, statuses: DataFrame, target_path: str) -> None:
+    """Idempotently move events to their silver outcome (re-running is a no-op)."""
+    if not DeltaTable.isDeltaTable(spark, target_path):
+        return
+    (
+        DeltaTable.forPath(spark, target_path)
+        .alias("t")
+        .merge(
+            statuses.alias("s"),
+            "t.event_id = s.event_id AND "
+            "(t.status <> s.status OR NOT (t.quarantine_reason <=> s.quarantine_reason))",
+        )
+        .whenMatchedUpdate(set={"status": "s.status", "quarantine_reason": "s.quarantine_reason"})
+        .execute()
+    )

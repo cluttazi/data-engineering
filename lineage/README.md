@@ -10,14 +10,21 @@ events. Design and spike results: `docs/adr/008-row-level-lineage.md`.
 | Phase | State |
 |---|---|
 | 2 Bronze capture + `lineage/events` | **done** |
-| 3 Silver lineage, 4 edges, 5 gold, 6 reports, 7 benchmarks | not started |
+| 3 Silver lineage (SCD2, append-only, SCD1 applier) | **done** |
+| 4 edges, 5 gold, 6 reports, 7 benchmarks | not started |
 
 ## Use
 
 ```bash
 export LAKEHOUSE_LINEAGE=on LINEAGE_PEPPER=<secret, >= 8 chars>
-make bronze        # stamps bronze rows (_lin_*) and fills data/lakehouse/lineage/events
+make bronze silver # stamps bronze rows (_lin_*), fills lineage/events, carries ids into silver
 ```
+
+Silver versions carry `_lin_event_id` (the event that created the version) and
+`_lin_closed_by_event_id` (the next version's or delete's event). Events move
+from `ingested` to `applied`, `late_applied`, or `quarantined` (`silver:<violation>`).
+Silver tables are created with row tracking + CDF, so enable lineage on a
+fresh lakehouse (`make clean`), not on tables that already exist.
 
 Off by default; with it on, a missing pepper fails the run.
 
