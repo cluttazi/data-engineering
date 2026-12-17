@@ -44,6 +44,7 @@ packages = [
     "governance",
     "ai",
     "observability",
+    "lineage",
     "orchestration",
 ]
 

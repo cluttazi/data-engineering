@@ -13,17 +13,31 @@ from __future__ import annotations
 import logging
 import sys
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import Literal
 
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 from pyspark.sql.types import LongType, StringType, StructField, StructType
 
+from lineage import (
+    LineageConfig,
+    SourceColumns,
+    events_from_quarantine,
+    events_from_stamped,
+    lineage_events_path,
+    quarantine_event_id,
+    record_events,
+    stamp_lineage,
+)
 from observability.metrics.writer import current_run_id, track_step
 from pipelines.bronze.sources import build_change_event_stream, resolve_mode
 from pipelines.common.config import LakehouseConfig, load_config
 from pipelines.common.session import get_spark
 
 logger = logging.getLogger(__name__)
+
+Transport = Literal["file", "kafka"]
 
 # Envelope metadata only — payloads (before/after) stay as raw JSON in bronze;
 # business typing is silver's job, driven by the data contracts.
@@ -47,6 +61,15 @@ ENVELOPE_SCHEMA = StructType(
 )
 
 VALID_OPS = ("c", "u", "d", "r")  # r = Debezium snapshot read
+
+
+@dataclass(frozen=True)
+class BatchContext:
+    """Per-micro-batch lineage inputs (``lineage=None`` means lineage is off)."""
+
+    batch_id: int = 0
+    transport: Transport = "file"
+    lineage: LineageConfig | None = None
 
 
 @dataclass
@@ -97,11 +120,12 @@ def parse_envelope(raw: DataFrame) -> DataFrame:
 
 
 def _write_batch(
-    batch: DataFrame,
+    raw_batch: DataFrame,
     entities: list[str],
     config: LakehouseConfig,
     run_id: str,
     counts: BronzeCounts,
+    batch: BatchContext | None = None,
 ) -> None:
     """foreachBatch body: split valid/quarantine and append to Delta.
 
@@ -109,12 +133,21 @@ def _write_batch(
     *source* exactly-once and the writes idempotent-enough for the demo scale
     (a mid-batch crash can duplicate appends — acceptable for raw bronze,
     deduplicated in silver; a production variant would use txnAppId).
+
+    With ``lineage`` set, every valid event is stamped with ``_lin_*`` columns
+    and every event (valid or quarantined) is recorded in ``lineage/events``;
+    that write is an insert-only MERGE, so a replayed batch is a no-op.
     """
+    ctx = batch or BatchContext()
+    lineage, batch_id, transport = ctx.lineage, ctx.batch_id, ctx.transport
+    batch_ts = F.lit(datetime.now(UTC).replace(tzinfo=None)).cast("timestamp")
+    lineage_events: list[DataFrame] = []
+    primary_keys = {e.name: e.primary_key for e in config.entities}
     # A structurally valid event for a table not declared in config would
     # otherwise be counted as read but written nowhere; quarantine it with a
     # reason instead so every event is accounted for (ADR 004).
     classified = (
-        parse_envelope(batch)
+        parse_envelope(raw_batch)
         .withColumn(
             "error_reason",
             F.coalesce(
@@ -136,6 +169,10 @@ def _write_batch(
             F.current_timestamp().alias("ingest_ts"),
             F.current_date().alias("ingest_date"),
         )
+        if lineage is not None:
+            quarantined = quarantined.withColumn(
+                "_lin_event_id", quarantine_event_id(F.col("source_ref"), F.col("raw_line"))
+            )
         n_quarantined = quarantined.count()
         if n_quarantined:
             (
@@ -146,6 +183,15 @@ def _write_batch(
                 .save(quarantine_table_path(config))
             )
             counts.rows_quarantined += n_quarantined
+            if lineage is not None:
+                lineage_events.append(
+                    events_from_quarantine(
+                        quarantined.withColumn("ingest_ts", batch_ts),
+                        source_system=lineage.source_system,
+                        batch_id=batch_id,
+                        transport=transport,
+                    )
+                )
 
         valid = classified.filter(F.col("error_reason").isNull())
         for entity in entities:
@@ -160,6 +206,25 @@ def _write_batch(
                 F.current_timestamp().alias("ingest_ts"),
                 F.current_date().alias("ingest_date"),
             )
+            if lineage is not None:
+                pk = primary_keys[entity]
+                entity_df = stamp_lineage(
+                    entity_df,
+                    lineage,
+                    transport=transport,
+                    batch_id=batch_id,
+                    src=SourceColumns(
+                        source_object=F.lit(entity),
+                        key=F.coalesce(
+                            F.get_json_object("raw_value", f"$.after.{pk}"),
+                            F.get_json_object("raw_value", f"$.before.{pk}"),
+                        ),
+                        position=F.col("lsn"),
+                        op=F.col("op"),
+                        source_ref=F.col("source_ref"),
+                    ),
+                    ingest_ts=batch_ts,
+                )
             n_rows = entity_df.count()
             if n_rows:
                 (
@@ -170,6 +235,19 @@ def _write_batch(
                     .save(events_table_path(config, entity))
                 )
                 counts.rows_by_entity[entity] = counts.rows_by_entity.get(entity, 0) + n_rows
+                if lineage is not None:
+                    lineage_events.append(
+                        events_from_stamped(entity_df, bronze_table=f"bronze/{entity}_events")
+                    )
+        if lineage_events:
+            all_events = lineage_events[0]
+            for more in lineage_events[1:]:
+                all_events = all_events.unionByName(more)
+            record_events(
+                classified.sparkSession,
+                all_events,
+                lineage_events_path(config.storage.lakehouse_root),
+            )
     finally:
         classified.unpersist()
 
@@ -184,6 +262,8 @@ def run_bronze_stream(
     run_id = current_run_id()
     entities = [e.name for e in config.entities]
     counts = BronzeCounts()
+    lineage = LineageConfig.from_env()
+    transport: Transport = "kafka" if mode == "kafka" else "file"
 
     with track_step(
         spark, config, run_id=run_id, pipeline="bronze", step=f"cdc_stream[{mode}]", layer="bronze"
@@ -191,7 +271,14 @@ def run_bronze_stream(
         stream = build_change_event_stream(spark, config, mode)
         query = (
             stream.writeStream.foreachBatch(
-                lambda batch, _epoch: _write_batch(batch, entities, config, run_id, counts)
+                lambda batch, epoch: _write_batch(
+                    batch,
+                    entities,
+                    config,
+                    run_id,
+                    counts,
+                    BatchContext(batch_id=epoch, transport=transport, lineage=lineage),
+                )
             )
             .option("checkpointLocation", str(config.storage.checkpoints_dir / "bronze_cdc"))
             .trigger(availableNow=True)
