@@ -57,6 +57,10 @@ EVENTS_SCHEMA = StructType(
 
 EDGE_ROLE_CREATED_BY = "created_by"
 EDGE_ROLE_CLOSED_BY = "closed_by"
+EDGE_ROLE_CONTRIBUTOR = "contributor"  # gold: an order inside an aggregate (full | sampled)
+EDGE_ROLE_SUMMARY = "summary"  # gold: one edge summarising all contributors
+EDGE_ROLE_JOINED_SUBSCRIPTION = "joined_subscription"
+EDGE_ROLE_JOINED_CUSTOMER = "joined_customer"
 
 # Edges between a target row (as of a Delta commit version) and a source event.
 # ``edge_role`` and the ``contrib_*`` summary columns go beyond the original

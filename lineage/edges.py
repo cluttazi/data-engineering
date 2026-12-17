@@ -61,7 +61,7 @@ def purged_rows_path(lakehouse_root: Path) -> str:
     return str(lakehouse_root / "lineage" / "purged_rows")
 
 
-def _watermark(spark: SparkSession, lakehouse_root: Path, target_table: str) -> int:
+def get_watermark(spark: SparkSession, lakehouse_root: Path, target_table: str) -> int:
     path = state_path(lakehouse_root)
     if not DeltaTable.isDeltaTable(spark, path):
         return NO_WATERMARK
@@ -75,7 +75,7 @@ def _watermark(spark: SparkSession, lakehouse_root: Path, target_table: str) -> 
     return int(row[0]) if row else NO_WATERMARK
 
 
-def _set_watermark(
+def set_watermark(
     spark: SparkSession, lakehouse_root: Path, target_table: str, version: int
 ) -> None:
     table = ensure_table(spark, state_path(lakehouse_root), STATE_SCHEMA)
@@ -141,7 +141,7 @@ def build_edges(
         return result
     table = DeltaTable.forPath(spark, path)
     latest = int(table.history(1).select("version").first()[0])  # type: ignore[index]
-    watermark = _watermark(spark, lakehouse_root, target_table)
+    watermark = get_watermark(spark, lakehouse_root, target_table)
     result.from_version, result.to_version = watermark, latest
     if latest <= watermark:
         return result
@@ -183,7 +183,7 @@ def build_edges(
             spark, lakehouse_root, path, target_table, watermark, latest, update_id
         )
 
-    _set_watermark(spark, lakehouse_root, target_table, latest)
+    set_watermark(spark, lakehouse_root, target_table, latest)
     return result
 
 

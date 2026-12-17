@@ -13,18 +13,30 @@ from lineage.events import (
     record_events,
     refine_status,
 )
+from lineage.gold import (
+    GoldEdgeResult,
+    LineageParityError,
+    build_gold_edges,
+    check_gold_parity,
+    gold_row_id,
+)
 from lineage.ids import quarantine_event_id
 
 __all__ = [
     "EdgeResult",
+    "GoldEdgeResult",
     "LineageConfig",
     "LineageConfigError",
+    "LineageParityError",
     "SourceColumns",
     "applied_statuses",
     "build_all_edges",
     "build_edges",
+    "build_gold_edges",
+    "check_gold_parity",
     "events_from_quarantine",
     "events_from_stamped",
+    "gold_row_id",
     "lineage_events_path",
     "quarantine_event_id",
     "quarantined_statuses",
