@@ -37,14 +37,21 @@ def event(key: str, lsn: int, op: str = "c", segment: str = "consumer") -> str:
     )
 
 
-def drop(landing: Path, name: str, lines: list[str]) -> None:
-    out_dir = landing / "customers"
+def drop(landing: Path, name: str, lines: list[str], entity: str = "customers") -> None:
+    out_dir = landing / entity
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / name).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def event_id(spark: SparkSession, config: LakehouseConfig, key: str, lsn: int, op: str) -> str:
-    bronze = spark.read.format("delta").load(events_table_path(config, "customers"))
+def event_id(
+    spark: SparkSession,
+    config: LakehouseConfig,
+    key: str,
+    lsn: int,
+    op: str,
+    entity: str = "customers",
+) -> str:
+    bronze = spark.read.format("delta").load(events_table_path(config, entity))
     row = (
         bronze.filter((F.col("lsn") == lsn) & (F.col("op") == op))
         .filter(F.col("raw_value").contains(key))
@@ -53,3 +60,55 @@ def event_id(spark: SparkSession, config: LakehouseConfig, key: str, lsn: int, o
     )
     assert row is not None
     return str(row[0])
+
+
+def _envelope(table: str, after: dict[str, object] | None, lsn: int, op: str) -> str:
+    return json.dumps(
+        {
+            "before": after if op == "d" else None,
+            "after": None if op == "d" else after,
+            "op": op,
+            "ts_ms": 1_767_225_600_000 + lsn * 1000,
+            "source": {"table": table, "lsn": lsn, "connector": "commerce", "db": "commerce"},
+        }
+    )
+
+
+def subscription_event(
+    sub: str, customer: str, plan: str, lsn: int, op: str = "c", currency: str = "JPY"
+) -> str:
+    row: dict[str, object] = {
+        "subscription_id": sub,
+        "customer_id": customer,
+        "plan": plan,
+        "currency": currency,
+        "store_credit": 0,
+        "status": "active",
+        "started_at": TS,
+        "updated_at": TS,
+    }
+    return _envelope("subscriptions", row, lsn, op)
+
+
+def order_event(
+    order: str,
+    sub: str,
+    amount: float,
+    lsn: int,
+    order_type: str = "purchase",
+    status: str = "completed",
+    ordered_at: str = "2026-01-05T10:00:00.000+00:00",
+    currency: str = "JPY",
+) -> str:
+    row: dict[str, object] = {
+        "order_id": order,
+        "subscription_id": sub,
+        "amount": amount,
+        "currency": currency,
+        "order_type": order_type,
+        "ship_to_city": None,
+        "channel": "mobile_app",
+        "status": status,
+        "ordered_at": ordered_at,
+    }
+    return _envelope("orders", row, lsn, "c")

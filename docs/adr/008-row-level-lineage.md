@@ -1,6 +1,6 @@
 # ADR 008: Row-level lineage via event ids, Delta row tracking and CDF
 
-Status: proposed (phases 2-4 of 7 implemented) · Date: 2026-12
+Status: proposed (phases 2-5 of 7 implemented) · Date: 2026-12
 
 ## Context
 
@@ -83,6 +83,24 @@ only for **deletes**, which no longer exist in the snapshot.
   reading `history(1)` metrics afterwards reports the *previous* operation.
   `delta_util.merge_insert_only` now only reports metrics when the table
   version advanced.
+
+## Phase 5 notes
+
+* Gold is overwritten by Scala without row tracking, so a gold row is
+  `key_hash(subscription_id|order_date)` at the gold table's Delta version; one
+  set of edges is written per gold run (O(runs x rows); retention is roadmap).
+* Strategy trade-offs: `summary` cannot enumerate contributors, so a deletion
+  proof through gold recomputes membership from silver instead of reading edges;
+  `full` can answer it directly but costs O(orders) per run; `sampled` is in between
+  and states its coverage (`contrib_count`) on every edge.
+* The parity guard (recomputed contributor groups == gold groups, by count) runs
+  before any edge is written and raises `LineageParityError`: untrustworthy
+  lineage is worse than none. It guards against drift between the Scala job and
+  the Python grouping.
+* `tests/gold_reference.py` ports the Scala `aggregate` to PySpark; all 7
+  ScalaTest cases are replayed against it. It is a test double and must change
+  with the Scala logic. The real Scala gold run is verified only where sbt works.
+* Gap: `fx_rates` influences gold values but has no event ids.
 
 ## Consequences
 

@@ -54,11 +54,10 @@ def build_steps(events: int, seed: int, corrupt_pct: str) -> list[Step]:
     python = [sys.executable, "-m"]
     # Row-level lineage is opt-in (LAKEHOUSE_LINEAGE=on + LINEAGE_PEPPER); the
     # env reaches every step subprocess, so only the edge step is conditional.
-    lineage_steps = (
-        [Step("lineage_edges", [*python, "lineage", "edges"])]
-        if os.environ.get("LAKEHOUSE_LINEAGE", "off").lower() in {"on", "1", "true"}
-        else []
-    )
+    lineage_on = os.environ.get("LAKEHOUSE_LINEAGE", "off").lower() in {"on", "1", "true"}
+    lineage_steps = [Step("lineage_edges", [*python, "lineage", "edges"])] if lineage_on else []
+    # Gold lineage joins the *current* silver rows, so it must follow gold directly.
+    lineage_gold_steps = [Step("lineage_gold", [*python, "lineage", "gold"])] if lineage_on else []
     return [
         Step(
             "cdc_simulate",
@@ -80,6 +79,7 @@ def build_steps(events: int, seed: int, corrupt_pct: str) -> list[Step]:
         *lineage_steps,
         Step("silver_export", [*python, "pipelines.silver.export_for_dbt"]),
         Step("gold_scala", [str(REPO_ROOT / "scripts" / "run_gold.sh")], timeout_s=1200),
+        *lineage_gold_steps,
         Step(
             "dbt_build",
             [

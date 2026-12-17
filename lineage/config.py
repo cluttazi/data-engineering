@@ -16,6 +16,10 @@ AggStrategy = Literal["full", "summary", "sampled"]
 
 ENV_SWITCH = "LAKEHOUSE_LINEAGE"
 ENV_PEPPER = "LINEAGE_PEPPER"
+ENV_STRATEGY = "LINEAGE_AGG_STRATEGY"
+ENV_SAMPLE_N = "LINEAGE_SAMPLE_N"
+
+AGG_STRATEGIES = ("full", "summary", "sampled")
 
 
 class LineageConfigError(RuntimeError):
@@ -42,6 +46,10 @@ class LineageConfig:
             raise LineageConfigError(
                 f"hash_keys=True requires a pepper of at least 8 characters ({ENV_PEPPER})"
             )
+        if self.agg_strategy not in AGG_STRATEGIES:
+            raise LineageConfigError(
+                f"agg_strategy must be one of {AGG_STRATEGIES}, got {self.agg_strategy!r}"
+            )
         if self.sample_n < 1:
             raise LineageConfigError("sample_n must be >= 1")
 
@@ -53,4 +61,9 @@ class LineageConfig:
         pepper = os.environ.get(ENV_PEPPER, "")
         if not pepper:
             raise LineageConfigError(f"{ENV_SWITCH}=on requires {ENV_PEPPER} to be set")
-        return cls(pepper=pepper)
+        strategy = os.environ.get(ENV_STRATEGY, "summary")
+        try:
+            sample_n = int(os.environ.get(ENV_SAMPLE_N, "5"))
+        except ValueError as exc:
+            raise LineageConfigError(f"{ENV_SAMPLE_N} must be an integer") from exc
+        return cls(pepper=pepper, agg_strategy=strategy, sample_n=sample_n)  # type: ignore[arg-type]
