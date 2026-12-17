@@ -4,10 +4,13 @@ pipeline runs that produced it. See ``lineage/README.md`` and ADR 008."""
 from lineage.capture import SourceColumns, stamp_lineage
 from lineage.config import LineageConfig, LineageConfigError
 from lineage.events import (
+    applied_statuses,
     events_from_quarantine,
     events_from_stamped,
     lineage_events_path,
+    quarantined_statuses,
     record_events,
+    refine_status,
 )
 from lineage.ids import quarantine_event_id
 
@@ -15,10 +18,13 @@ __all__ = [
     "LineageConfig",
     "LineageConfigError",
     "SourceColumns",
+    "applied_statuses",
     "events_from_quarantine",
     "events_from_stamped",
     "lineage_events_path",
     "quarantine_event_id",
+    "quarantined_statuses",
     "record_events",
+    "refine_status",
     "stamp_lineage",
 ]

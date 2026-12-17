@@ -30,6 +30,8 @@ STAMP_COLUMNS = (
 
 STATUS_INGESTED = "ingested"
 STATUS_QUARANTINED = "quarantined"
+STATUS_APPLIED = "applied"  # landed in silver (version, fact or tombstone)
+STATUS_LATE_APPLIED = "late_applied"  # applied, but arrived after a later event of its key
 
 EVENTS_SCHEMA = StructType(
     [
@@ -45,8 +47,8 @@ EVENTS_SCHEMA = StructType(
         StructField("ingest_ts", TimestampType(), nullable=False),
         StructField("batch_id", LongType(), nullable=False),
         StructField("run_id", StringType(), nullable=False),
-        # Bronze writes ingested|quarantined; silver (phase 3) refines to
-        # applied|superseded|late_applied|duplicate.
+        # Bronze writes ingested|quarantined; silver refines ingested to
+        # applied|late_applied (or quarantined with a silver:<violation> reason).
         StructField("status", StringType(), nullable=False),
         StructField("quarantine_reason", StringType(), nullable=True),
         StructField("bronze_table", StringType(), nullable=False),

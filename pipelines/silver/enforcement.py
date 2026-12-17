@@ -80,7 +80,9 @@ def enforce_contract(events: DataFrame, contract: Contract) -> EnforcementResult
     )
 
     valid = with_violations.filter(F.size("violations") == 0).drop("violations")
+    lineage_cols = [F.col("_lin_event_id")] if "_lin_event_id" in events.columns else []
     quarantined = with_violations.filter(F.size("violations") > 0).select(
+        *lineage_cols,
         F.lit(contract.contract).alias("entity"),
         F.lit(contract.version).cast("int").alias("contract_version"),
         F.col("raw_value").alias("raw_line"),

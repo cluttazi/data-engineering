@@ -15,6 +15,13 @@ from delta.tables import DeltaTable
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
+from lineage import (
+    LineageConfig,
+    applied_statuses,
+    lineage_events_path,
+    quarantined_statuses,
+    refine_status,
+)
 from observability.metrics.writer import current_run_id, track_step
 from pipelines.common.config import EntityConfig, LakehouseConfig, load_config
 from pipelines.common.session import get_spark
@@ -80,6 +87,7 @@ def _process_entity(
     entity: EntityConfig,
     contract: Contract,
     run_id: str,
+    lineage: LineageConfig | None = None,
 ) -> SilverEntityResult:
     bronze_path = config.storage.lakehouse_root / "bronze" / f"{entity.name}_events"
     events = spark.read.format("delta").load(str(bronze_path))
@@ -92,13 +100,19 @@ def _process_entity(
     if quarantined:
         _record_quarantine(spark, result.quarantined, silver_quarantine_path(config))
 
+    if lineage is not None:
+        events_path = lineage_events_path(config.storage.lakehouse_root)
+        refine_status(spark, applied_statuses(result.valid), events_path)
+        refine_status(spark, quarantined_statuses(result.quarantined), events_path)
+
     target = silver_table_path(config, entity.name)
     if entity.scd == "type2":
         version_rows = build_version_rows(result.valid, contract)
         rows_written = merge_scd2(spark, version_rows, target, contract)
     else:
+        lineage_cols = ["_lin_event_id", "_lin_key_hash"] if lineage is not None else []
         fact_rows = result.valid.filter(F.col("op").isin("c", "r")).select(
-            "after.*", F.col("run_id").alias("_run_id")
+            "after.*", F.col("run_id").alias("_run_id"), *lineage_cols
         )
         rows_written = append_only_merge(spark, fact_rows, target, contract)
 
@@ -113,6 +127,7 @@ def run_silver(
     spark = spark or get_spark("silver", config)
     run_id = current_run_id()
     contracts = load_contracts()
+    lineage = LineageConfig.from_env()
     results: list[SilverEntityResult] = []
 
     for entity in config.entities:
@@ -125,7 +140,7 @@ def run_silver(
             step=f"historize[{entity.name}]",
             layer="silver",
         ) as metric:
-            result = _process_entity(spark, config, entity, contract, run_id)
+            result = _process_entity(spark, config, entity, contract, run_id, lineage)
             metric.rows_read = result.rows_read
             metric.rows_written = result.rows_written
             metric.rows_quarantined = result.rows_quarantined

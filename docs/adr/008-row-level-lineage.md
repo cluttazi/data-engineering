@@ -1,6 +1,6 @@
 # ADR 008: Row-level lineage via event ids, Delta row tracking and CDF
 
-Status: proposed (phase 2 of 7 implemented) · Date: 2026-12
+Status: proposed (phases 2-3 of 7 implemented) · Date: 2026-12
 
 ## Context
 
@@ -53,6 +53,19 @@ only for **deletes**, which no longer exist in the snapshot.
   not known inside `foreachBatch` before the write).
 * `_lin_ingest_ts` is operational wall time, like bronze's existing
   `ingest_ts`; it is excluded from every identifier.
+
+## Phase 3 notes
+
+* Event statuses are `ingested -> applied | late_applied | quarantined`.
+  `superseded` was dropped: whether a version is still current is already
+  `is_current`, and every superseded version stays in silver. *Late* means an
+  event that sorts after this one for the same key was ingested strictly earlier.
+* `pipelines/silver/applier.py` defines the `CdcApplier` seam and a
+  latest-wins `Scd1Applier` (sequenced by `(ts_ms, lsn)`, delete tombstones that
+  late updates cannot resurrect). The pipeline itself still uses SCD2 and
+  append-only entities; SCD1 is exercised by tests only.
+* Enabling lineage on an existing silver table is unsupported (row ids and the
+  `_lin_*` columns need a table born with them): `make clean` first.
 
 ## Consequences
 
