@@ -1,0 +1,55 @@
+"""Shared builders for the lineage integration tests (customers CDC events)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from pyspark.sql import SparkSession
+from pyspark.sql import functions as F
+
+from pipelines.bronze.job import events_table_path
+from pipelines.common.config import LakehouseConfig
+
+TS = "2026-01-01T00:00:00.000+00:00"
+
+
+def event(key: str, lsn: int, op: str = "c", segment: str = "consumer") -> str:
+    row = {
+        "customer_id": key,
+        "full_name": "Test Person",
+        "email": f"{key.lower()}@example.com",
+        "phone": None,
+        "address": None,
+        "segment": segment,
+        "loyalty_tier": "standard",
+        "created_at": TS,
+        "updated_at": TS,
+    }
+    return json.dumps(
+        {
+            "before": row if op == "d" else None,
+            "after": None if op == "d" else row,
+            "op": op,
+            "ts_ms": 1_767_225_600_000 + lsn * 1000,
+            "source": {"table": "customers", "lsn": lsn, "connector": "commerce", "db": "commerce"},
+        }
+    )
+
+
+def drop(landing: Path, name: str, lines: list[str]) -> None:
+    out_dir = landing / "customers"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / name).write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def event_id(spark: SparkSession, config: LakehouseConfig, key: str, lsn: int, op: str) -> str:
+    bronze = spark.read.format("delta").load(events_table_path(config, "customers"))
+    row = (
+        bronze.filter((F.col("lsn") == lsn) & (F.col("op") == op))
+        .filter(F.col("raw_value").contains(key))
+        .select("_lin_event_id")
+        .first()
+    )
+    assert row is not None
+    return str(row[0])

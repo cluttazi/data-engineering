@@ -52,6 +52,13 @@ class StepOutcome:
 
 def build_steps(events: int, seed: int, corrupt_pct: str) -> list[Step]:
     python = [sys.executable, "-m"]
+    # Row-level lineage is opt-in (LAKEHOUSE_LINEAGE=on + LINEAGE_PEPPER); the
+    # env reaches every step subprocess, so only the edge step is conditional.
+    lineage_steps = (
+        [Step("lineage_edges", [*python, "lineage", "edges"])]
+        if os.environ.get("LAKEHOUSE_LINEAGE", "off").lower() in {"on", "1", "true"}
+        else []
+    )
     return [
         Step(
             "cdc_simulate",
@@ -70,6 +77,7 @@ def build_steps(events: int, seed: int, corrupt_pct: str) -> list[Step]:
         Step("bronze_stream", [*python, "pipelines.bronze.job"]),
         Step("bronze_copy_into", [*python, "pipelines.bronze.copy_into"]),
         Step("silver_historize", [*python, "pipelines.silver.job"]),
+        *lineage_steps,
         Step("silver_export", [*python, "pipelines.silver.export_for_dbt"]),
         Step("gold_scala", [str(REPO_ROOT / "scripts" / "run_gold.sh")], timeout_s=1200),
         Step(

@@ -7,64 +7,21 @@ builder (phase 4) relies on.
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 import pytest
 from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 
 from lineage import lineage_events_path
 from lineage.config import ENV_PEPPER, ENV_SWITCH
-from pipelines.bronze.job import events_table_path, run_bronze_stream
+from pipelines.bronze.job import run_bronze_stream
 from pipelines.silver.applier import Scd1Applier
 from pipelines.silver.job import run_silver, silver_table_path
 from tests.conftest import DEFAULT_ENTITIES, make_config
+from tests.lineage_helpers import drop as _drop
+from tests.lineage_helpers import event as _event
+from tests.lineage_helpers import event_id as _event_id
 
 pytestmark = [pytest.mark.spark, pytest.mark.integration]
-
-TS = "2026-01-01T00:00:00.000+00:00"
-
-
-def _event(key: str, lsn: int, op: str = "c", segment: str = "consumer") -> str:
-    row = {
-        "customer_id": key,
-        "full_name": "Test Person",
-        "email": f"{key.lower()}@example.com",
-        "phone": None,
-        "address": None,
-        "segment": segment,
-        "loyalty_tier": "standard",
-        "created_at": TS,
-        "updated_at": TS,
-    }
-    return json.dumps(
-        {
-            "before": row if op == "d" else None,
-            "after": None if op == "d" else row,
-            "op": op,
-            "ts_ms": 1_767_225_600_000 + lsn * 1000,
-            "source": {"table": "customers", "lsn": lsn, "connector": "commerce", "db": "commerce"},
-        }
-    )
-
-
-def _drop(landing: Path, name: str, lines: list[str]) -> None:
-    out_dir = landing / "customers"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / name).write_text("\n".join(lines) + "\n", encoding="utf-8")
-
-
-def _event_id(spark: SparkSession, config, key: str, lsn: int, op: str) -> str:  # type: ignore[no-untyped-def]
-    bronze = spark.read.format("delta").load(events_table_path(config, "customers"))
-    row = (
-        bronze.filter((F.col("lsn") == lsn) & (F.col("op") == op))
-        .filter(F.col("raw_value").contains(key))
-        .select("_lin_event_id")
-        .first()
-    )
-    assert row is not None
-    return str(row[0])
 
 
 def test_scd2_lineage_with_delete_late_duplicate_and_violation(

@@ -1,0 +1,51 @@
+"""``python -m lineage edges``: build row edges for every silver table."""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import sys
+
+from lineage.config import LineageConfig, LineageConfigError
+from lineage.edges import build_all_edges
+from observability.metrics.writer import current_run_id, track_step
+from pipelines.common.config import load_config
+from pipelines.common.session import get_spark
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m lineage")
+    parser.add_argument("command", choices=["edges"])
+    parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+
+    if LineageConfig.from_env() is None:
+        raise LineageConfigError("lineage is off: set LAKEHOUSE_LINEAGE=on and LINEAGE_PEPPER")
+    config = load_config()
+    spark = get_spark("lineage-edges", config)
+    run_id = current_run_id()
+    with track_step(
+        spark, config, run_id=run_id, pipeline="lineage", step="edges", layer="silver"
+    ) as metric:
+        results = build_all_edges(
+            spark,
+            [e.name for e in config.entities],
+            config.storage.lakehouse_root,
+            run_id,
+        )
+        metric.rows_written = sum(r.edges_added for r in results)
+        metric.extra = {
+            f"{r.target_table}": f"edges+{r.edges_added} purged+{r.purged_added} "
+            f"no_lineage={r.rows_without_lineage} v{r.from_version}->{r.to_version}"
+            for r in results
+        }
+    for r in results:
+        print(
+            f"lineage edges: {r.target_table:24s} +{r.edges_added} edges, "
+            f"+{r.purged_added} purged, {r.rows_without_lineage} rows without lineage"
+        )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

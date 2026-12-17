@@ -54,3 +54,60 @@ EVENTS_SCHEMA = StructType(
         StructField("bronze_table", StringType(), nullable=False),
     ]
 )
+
+EDGE_ROLE_CREATED_BY = "created_by"
+EDGE_ROLE_CLOSED_BY = "closed_by"
+
+# Edges between a target row (as of a Delta commit version) and a source event.
+# ``edge_role`` and the ``contrib_*`` summary columns go beyond the original
+# brief: the role tells the creating event from the closing one, and the
+# summary columns are filled by gold aggregation edges (phase 5).
+ROW_EDGES_SCHEMA = StructType(
+    [
+        StructField("target_table", StringType(), nullable=False),
+        StructField("target_row_id", StringType(), nullable=False),
+        StructField("target_row_commit_version", LongType(), nullable=False),
+        StructField("source_table", StringType(), nullable=False),
+        StructField("source_row_id", StringType(), nullable=True),
+        StructField("source_event_id", StringType(), nullable=True),
+        StructField("edge_role", StringType(), nullable=False),
+        StructField("pipeline_id", StringType(), nullable=False),
+        StructField("update_id", StringType(), nullable=False),
+        StructField("edge_type", StringType(), nullable=False),  # direct|aggregate|sampled
+        StructField("created_ts", TimestampType(), nullable=False),
+        StructField("contrib_count", LongType(), nullable=True),
+        StructField("contrib_min_event_ts", TimestampType(), nullable=True),
+        StructField("contrib_max_event_ts", TimestampType(), nullable=True),
+        StructField("contrib_ids_hash", StringType(), nullable=True),
+    ]
+)
+ROW_EDGES_KEY = (
+    "target_table",
+    "target_row_id",
+    "target_row_commit_version",
+    "source_event_id",
+    "edge_role",
+)
+
+# Per-target-table watermark: the last Delta commit version already processed.
+STATE_SCHEMA = StructType(
+    [
+        StructField("target_table", StringType(), nullable=False),
+        StructField("last_commit_version", LongType(), nullable=False),
+        StructField("updated_ts", TimestampType(), nullable=False),
+    ]
+)
+
+# Rows physically deleted from a target table (seen through the change feed).
+# Deleted rows have no row id in CDF, so they are recorded by hashed key.
+PURGED_SCHEMA = StructType(
+    [
+        StructField("target_table", StringType(), nullable=False),
+        StructField("key_hash", StringType(), nullable=True),
+        StructField("source_event_id", StringType(), nullable=True),
+        StructField("closed_by_event_id", StringType(), nullable=True),
+        StructField("delete_commit_version", LongType(), nullable=False),
+        StructField("update_id", StringType(), nullable=False),
+    ]
+)
+PURGED_KEY = ("target_table", "key_hash", "source_event_id", "delete_commit_version")
