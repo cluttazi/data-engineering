@@ -3,6 +3,7 @@ pipeline runs that produced it. See ``lineage/README.md`` and ADR 008."""
 
 from lineage.capture import SourceColumns, stamp_lineage
 from lineage.config import LineageConfig, LineageConfigError
+from lineage.edges import EdgeResult, build_all_edges, build_edges
 from lineage.events import (
     applied_statuses,
     events_from_quarantine,
@@ -15,10 +16,13 @@ from lineage.events import (
 from lineage.ids import quarantine_event_id
 
 __all__ = [
+    "EdgeResult",
     "LineageConfig",
     "LineageConfigError",
     "SourceColumns",
     "applied_statuses",
+    "build_all_edges",
+    "build_edges",
     "events_from_quarantine",
     "events_from_stamped",
     "lineage_events_path",

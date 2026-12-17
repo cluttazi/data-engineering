@@ -1,6 +1,6 @@
 # ADR 008: Row-level lineage via event ids, Delta row tracking and CDF
 
-Status: proposed (phases 2-3 of 7 implemented) · Date: 2026-12
+Status: proposed (phases 2-4 of 7 implemented) · Date: 2026-12
 
 ## Context
 
@@ -66,6 +66,23 @@ only for **deletes**, which no longer exist in the snapshot.
   append-only entities; SCD1 is exercised by tests only.
 * Enabling lineage on an existing silver table is unsupported (row ids and the
   `_lin_*` columns need a table born with them): `make clean` first.
+
+## Phase 4 notes
+
+* `lineage/row_edges`: one edge per (silver row at a commit version, event,
+  role). `edge_role` (`created_by` / `closed_by`) is an addition to the brief.
+  `source_row_id` is null for silver edges: bronze is append-only raw and is
+  identified by `_lin_event_id`, so it does not carry row tracking.
+* Edges are found by `row_commit_version > watermark` on a snapshot pinned with
+  `versionAsOf`; CDF is only read for physical deletes, which land in
+  `lineage/purged_rows` by hashed key (CDF cannot expose a deleted row's id).
+* A row repaired by a late event has its edges re-emitted at the new commit
+  version; edges at older versions stay as audit history. If a row is changed
+  twice between runs, only its latest commit is recorded.
+* Bug found while testing: a MERGE that changes nothing may not commit, so
+  reading `history(1)` metrics afterwards reports the *previous* operation.
+  `delta_util.merge_insert_only` now only reports metrics when the table
+  version advanced.
 
 ## Consequences
 

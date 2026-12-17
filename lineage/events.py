@@ -15,6 +15,7 @@ from delta.tables import DeltaTable
 from pyspark.sql import DataFrame, SparkSession, Window
 from pyspark.sql import functions as F
 
+from lineage.delta_util import merge_insert_only
 from lineage.schemas import (
     EVENTS_SCHEMA,
     STATUS_APPLIED,
@@ -91,17 +92,7 @@ def record_events(spark: SparkSession, events: DataFrame, target_path: str) -> i
         .filter("_rn = 1")
         .drop("_rn")
     )
-    if not DeltaTable.isDeltaTable(spark, target_path):
-        spark.createDataFrame([], EVENTS_SCHEMA).write.format("delta").save(target_path)
-    table = DeltaTable.forPath(spark, target_path)
-    (
-        table.alias("t")
-        .merge(deduped.alias("s"), "t.event_id = s.event_id")
-        .whenNotMatchedInsertAll()
-        .execute()
-    )
-    metrics = table.history(1).select("operationMetrics").first()
-    return int(metrics["operationMetrics"].get("numTargetRowsInserted", 0)) if metrics else 0
+    return merge_insert_only(spark, deduped, target_path, EVENTS_SCHEMA, ("event_id",))
 
 
 def applied_statuses(valid: DataFrame) -> DataFrame:
