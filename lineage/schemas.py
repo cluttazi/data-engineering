@@ -7,6 +7,7 @@ views, tests) must go through these definitions.
 from __future__ import annotations
 
 from pyspark.sql.types import (
+    BooleanType,
     LongType,
     StringType,
     StructField,
@@ -115,3 +116,19 @@ PURGED_SCHEMA = StructType(
     ]
 )
 PURGED_KEY = ("target_table", "key_hash", "source_event_id", "delete_commit_version")
+
+# Report-only relation: one row per silver row, keyed by hash (never the raw key).
+SILVER_VERSIONS_SCHEMA = StructType(
+    [
+        StructField("target_table", StringType(), nullable=False),
+        StructField("target_row_id", StringType(), nullable=True),
+        StructField("commit_version", LongType(), nullable=True),
+        StructField("key_hash", StringType(), nullable=True),
+        StructField("event_id", StringType(), nullable=True),
+        StructField("closed_by_event_id", StringType(), nullable=True),
+        StructField("valid_from", TimestampType(), nullable=True),
+        StructField("valid_to", TimestampType(), nullable=True),
+        StructField("is_current", BooleanType(), nullable=True),
+        StructField("is_deleted", BooleanType(), nullable=True),
+    ]
+)

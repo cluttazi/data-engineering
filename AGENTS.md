@@ -61,7 +61,7 @@ Actions or other hosted CI.
 | `quality/expectations/` | DQ framework (`checks.py`, `runner.py`) and `suites/*.yaml` | Python/YAML |
 | `transform/dbt_project/` | dbt `staging/` + `marts/` models over Parquet exports | SQL |
 | `governance/unity_catalog/` | `grants.yaml` (source) → `generated/` (derived; never hand-edit) | YAML/Python |
-| `lineage/` | Row-level lineage: event ids, `_lin_*` stamping, `lineage/events`, `row_edges`, gold edges (phases 2-5 of 7; see its README) | Python |
+| `lineage/` | Row-level lineage: event ids, `_lin_*` stamping, `lineage/events`, `row_edges`, gold edges, SQL reports, `purge_key` (phases 2-6 of 7; see its README) | Python |
 | `observability/metrics/` | Metrics table writer, HTML report, Streamlit dashboard | Python |
 | `ai/rag_pipeline/` | Synthetic governance corpus, chunker, hashing embedder, retrieval | Python |
 | `ai/agents/incident_reporter/` | Deterministic detectors + template/Claude narration | Python |
@@ -120,6 +120,9 @@ DQ suites pass with 0 warnings.
 8. **No real data.** Everything is Faker-generated; never add real personal
    or company data.
 9. **No hosted CI**, and never publish repo content to online services.
+10. **Lineage schemas and keys.** `lineage/` tables and `_lin_*` columns change together
+    with `lineage/schemas.py` (and the SQL in `lineage/sql/`); never write a raw business
+    key to anything under `lineage/` or its exports, only the pepper-hashed `key_hash`.
 
 ## Recipes
 
