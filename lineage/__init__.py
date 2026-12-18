@@ -21,6 +21,14 @@ from lineage.gold import (
     gold_row_id,
 )
 from lineage.ids import quarantine_event_id
+from lineage.reports import (
+    LineageReports,
+    MembersCheck,
+    PurgeResult,
+    duckdb_connection,
+    purge_key,
+    write_report,
+)
 
 __all__ = [
     "EdgeResult",
@@ -28,19 +36,25 @@ __all__ = [
     "LineageConfig",
     "LineageConfigError",
     "LineageParityError",
+    "LineageReports",
+    "MembersCheck",
+    "PurgeResult",
     "SourceColumns",
     "applied_statuses",
     "build_all_edges",
     "build_edges",
     "build_gold_edges",
     "check_gold_parity",
+    "duckdb_connection",
     "events_from_quarantine",
     "events_from_stamped",
     "gold_row_id",
     "lineage_events_path",
+    "purge_key",
     "quarantine_event_id",
     "quarantined_statuses",
     "record_events",
     "refine_status",
     "stamp_lineage",
+    "write_report",
 ]

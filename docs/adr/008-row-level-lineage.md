@@ -102,6 +102,27 @@ only for **deletes**, which no longer exist in the snapshot.
   with the Scala logic. The real Scala gold run is verified only where sbt works.
 * Gap: `fx_rates` influences gold values but has no event ids.
 
+## Phase 6 notes
+
+* The four reports are engine-neutral SQL (`lineage/sql/*.sql`) over four relations
+  (`events`, `row_edges`, `purged_rows`, `silver_versions`), run on Spark temp views and
+  on DuckDB over Parquet exports; a DuckDB unit test pins the semantics without a JVM.
+  This replaces the brief's Databricks AI/BI dashboard.
+* Reports key on `key_hash`. The caller hashes the raw key in Python; the pepper never
+  enters SQL and no export or HTML contains a raw key (tested).
+* `silver_versions` is a derived relation (row id, commit version, hashed key, event ids,
+  validity) read from `_metadata`; it is how reconciliation finds silver rows without edges.
+* Deletion proof distinguishes `tombstoned` (SCD2 history kept by design, ADR 002) from
+  `purged` (no silver row and a `purged_rows` entry). Gold rows citing the key's events are
+  reported until gold is rebuilt. `summary` gold edges cite no events, so they are verified
+  by recomputation (`verify_gold_members`), not attributed by edges.
+* `purge_key` orders delete, edge build, then `VACUUM`: VACUUM removes the change-data
+  files the purge record is read from. The retention-check override is scoped to the call
+  and restored. Scope is one silver table; bronze raw events and gold are not purged.
+* Spark named parameters (`spark.sql(..., args=)`) did not bind through the temp views in
+  this Spark build; filters use the DataFrame API instead (which also avoids SQL splicing).
+* Not built: a Streamlit tab (the extra is not installed here and could not be verified).
+
 ## Consequences
 
 * The pepper appears as a literal in Spark query plans; restrict Spark UI and

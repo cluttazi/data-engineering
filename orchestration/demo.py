@@ -58,6 +58,9 @@ def build_steps(events: int, seed: int, corrupt_pct: str) -> list[Step]:
     lineage_steps = [Step("lineage_edges", [*python, "lineage", "edges"])] if lineage_on else []
     # Gold lineage joins the *current* silver rows, so it must follow gold directly.
     lineage_gold_steps = [Step("lineage_gold", [*python, "lineage", "gold"])] if lineage_on else []
+    lineage_report_steps = (
+        [Step("lineage_report", [*python, "lineage", "report"])] if lineage_on else []
+    )
     return [
         Step(
             "cdc_simulate",
@@ -80,6 +83,7 @@ def build_steps(events: int, seed: int, corrupt_pct: str) -> list[Step]:
         Step("silver_export", [*python, "pipelines.silver.export_for_dbt"]),
         Step("gold_scala", [str(REPO_ROOT / "scripts" / "run_gold.sh")], timeout_s=1200),
         *lineage_gold_steps,
+        *lineage_report_steps,
         Step(
             "dbt_build",
             [
