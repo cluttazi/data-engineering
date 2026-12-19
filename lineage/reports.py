@@ -42,10 +42,12 @@ REPORT_ROW_CAP = 200
 
 
 def relation_name(name: str) -> str:
+    """Name of a lineage relation as the report SQL sees it (``lineage_<name>``)."""
     return f"lineage_{name}"
 
 
 def view_name(name: str) -> str:
+    """Name of a report view (``lineage_<name>``)."""
     return f"lineage_{name}"
 
 

@@ -1,6 +1,6 @@
 # ADR 008: Row-level lineage via event ids, Delta row tracking and CDF
 
-Status: proposed (phases 2-5 of 7 implemented) · Date: 2026-12
+Status: accepted (phases 2-7 implemented; overhead targets missed, see Phase 7 notes) · Date: 2026-12
 
 ## Context
 
@@ -122,6 +122,21 @@ only for **deletes**, which no longer exist in the snapshot.
 * Spark named parameters (`spark.sql(..., args=)`) did not bind through the temp views in
   this Spark build; filters use the DataFrame API instead (which also avoids SQL splicing).
 * Not built: a Streamlit tab (the extra is not installed here and could not be verified).
+
+## Phase 7 notes
+
+* Licence: the repository is now Apache 2.0 (it was MIT), at the owner's request; `NOTICE`
+  keeps the previous copyright line. The package ships `lineage/sql/*.sql` through the
+  existing hatch `packages` entry (asserted in `tests/unit/lineage/test_packaging.py`).
+* Benchmark (`make bench-lineage`, `docs/benchmarks/lineage-overhead.md`): lineage adds about
+  +110% runtime and +300% / +450% storage at 2,000 / 20,000 events (cdc through edges; Scala
+  gold, dbt and DQ excluded). **Both targets (<10% runtime, <20% storage) are missed.**
+  Causes: a separate Spark JVM for the edge builder (~51-55 s), status-refinement MERGEs that
+  rewrite `lineage/events` (stale files are ~80% of its on-disk size until `VACUUM`), and
+  ten `_lin_*` columns on narrow synthetic rows. Mitigations are listed in the benchmark doc
+  and the module roadmap; none is implemented.
+* The targets were not adjusted. The design choice that the benchmark most directly
+  challenges is writing `lineage/events` in two passes (bronze insert, silver status MERGE).
 
 ## Consequences
 

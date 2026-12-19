@@ -97,7 +97,7 @@ flowchart LR
 
 Full narrative and the local → production mapping are in
 [`docs/architecture.md`](docs/architecture.md); design trade-offs are in
-[`docs/adr/`](docs/adr) (7 ADRs).
+[`docs/adr/`](docs/adr) (8 ADRs).
 
 ## The sample domain
 
@@ -251,7 +251,19 @@ workspace + Unity Catalog setup on AWS; it is never needed for the local run.
   Maven Central on first use. Run once with network access; afterwards they
   are cached in `~/.ivy2*` and `.tools/`.
 
+## Row-level lineage (optional)
+
+Table and column lineage says which tables feed which; it cannot say which exact change
+events produced a given silver version or gold number. Turn on `LAKEHOUSE_LINEAGE=on`
+(with a `LINEAGE_PEPPER`) and every event gets a deterministic id at bronze, every silver
+row links back to the events that created and closed it, gold rows link to their inputs,
+and four audit reports (trace back, entity history, reconciliation, deletion proof) plus a
+`purge_key` helper answer audit questions. Keys are stored only as pepper-hashed values.
+It is off by default and adds no tables when off. See
+[`lineage/README.md`](lineage/README.md), [ADR 008](docs/adr/008-row-level-lineage.md) and the
+[overhead benchmark](docs/benchmarks/lineage-overhead.md).
+
 ## License
 
-MIT, see [LICENSE](LICENSE). All data in this repository is synthetic
+Apache License 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). All data in this repository is synthetic
 (seeded Faker); no real personal or financial data exists anywhere in it.

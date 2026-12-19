@@ -19,6 +19,7 @@ Read AGENTS.md first if you are an agent that will change code: it has the comma
 - [005 Custom DQ vs Great Expectations](docs/adr/005-custom-dq-vs-great-expectations.md)
 - [006 File vs Kafka dual-mode transport](docs/adr/006-file-vs-kafka-dual-mode-transport.md)
 - [007 ANSI mode on](docs/adr/007-ansi-mode-on.md)
+- [008 Row-level lineage](docs/adr/008-row-level-lineage.md): event ids, row tracking + CDF, hashed keys
 
 ## Modules
 
@@ -32,6 +33,7 @@ Read AGENTS.md first if you are an agent that will change code: it has the comma
 - [Compliance mapping](governance/compliance/README.md): GDPR / SOC 2-style controls
 - [RAG pipeline](ai/rag_pipeline/README.md): offline retrieval with citations
 - [Incident agent](ai/agents/README.md): deterministic detection, optional LLM narration
+- [Row-level lineage](lineage/README.md): event ids, row edges, audit reports, purge, overhead benchmark ([results](docs/benchmarks/lineage-overhead.md))
 - [Terraform](platform/terraform/README.md): optional Databricks + Unity Catalog on AWS
 
 ## Key source files
@@ -43,4 +45,4 @@ Read AGENTS.md first if you are an agent that will change code: it has the comma
 ## Optional
 
 - [Agent skills](.claude/skills/): step-by-step playbooks (add an entity, audit data quality)
-- [LICENSE](LICENSE): MIT
+- [LICENSE](LICENSE): Apache-2.0

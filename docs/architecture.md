@@ -99,6 +99,11 @@ flowchart LR
    Streamlit dashboard, and the deterministic incident agent are all just
    readers. The RAG pipeline answers questions over the governance corpus
    that documents all of the above.
+8. **Row-level lineage is opt-in** (ADR 008). With `LAKEHOUSE_LINEAGE=on`,
+   bronze stamps a deterministic event id, silver rows cite the events that
+   created and closed them, and `lineage/row_edges` links silver and gold rows
+   to those events. Audit reports run as SQL on Spark or DuckDB; keys are
+   stored only as pepper-hashed values. See `lineage/README.md`.
 
 ## Production mapping
 
