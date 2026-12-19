@@ -26,6 +26,7 @@ from lineage.schemas import (
 
 
 def lineage_events_path(lakehouse_root: Path) -> str:
+    """Path of the ``lineage/events`` Delta table (one row per source change event)."""
     return str(lakehouse_root / "lineage" / "events")
 
 

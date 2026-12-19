@@ -50,14 +50,17 @@ class EdgeResult:
 
 
 def row_edges_path(lakehouse_root: Path) -> str:
+    """Path of the ``lineage/row_edges`` Delta table."""
     return str(lakehouse_root / "lineage" / "row_edges")
 
 
 def state_path(lakehouse_root: Path) -> str:
+    """Path of the ``lineage/_state`` table holding per-target edge watermarks."""
     return str(lakehouse_root / "lineage" / "_state")
 
 
 def purged_rows_path(lakehouse_root: Path) -> str:
+    """Path of ``lineage/purged_rows`` (physical deletes, by hashed key)."""
     return str(lakehouse_root / "lineage" / "purged_rows")
 
 

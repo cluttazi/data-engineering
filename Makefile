@@ -11,7 +11,7 @@ EVENTS ?= 2000
 SEED ?= 42
 CORRUPT_PCT ?= 2
 
-.PHONY: help sync up down cdc batch bronze copy-into silver lineage lineage-gold lineage-report lineage-proof export gold dbt dbt-fixtures dq rag agent report dashboard demo test test-fast lint fmt compat governance check clean
+.PHONY: help sync up down cdc batch bronze copy-into silver lineage lineage-gold lineage-report lineage-proof bench-lineage export gold dbt dbt-fixtures dq rag agent report dashboard demo test test-fast lint fmt compat governance check clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -51,6 +51,9 @@ lineage-report: ## Lineage: export relations, write reports/lineage.html, fail o
 
 lineage-proof: ## Lineage: deletion proof for one key (KEY=CUST-0001)
 	$(UV) run python -m lineage proof --key $(KEY)
+
+bench-lineage: ## Benchmark lineage overhead (off vs on; ~30+ min) and write docs/benchmarks/lineage-overhead.md
+	$(UV) run python -m scripts.bench_lineage --write-doc docs/benchmarks/lineage-overhead.md
 
 export: ## Export silver snapshots to Parquet for dbt
 	$(UV) run python -m pipelines.silver.export_for_dbt

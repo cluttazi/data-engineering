@@ -30,8 +30,8 @@ cloud credentials, no network after the first run.
 
 | Command | Purpose | Typical time |
 |---|---|---|
-| `make test-fast` | Tests that need no JVM (48 tests) | ~1 s |
-| `make test` | All pytest, incl. Spark integration (71 tests) | 1–3 min |
+| `make test-fast` | Tests that need no JVM (78 tests) | ~15 s |
+| `make test` | All pytest, incl. Spark integration (140 tests) | ~15 min |
 | `make lint` | `ruff check` + `ruff format --check` + `mypy` (strict) | ~20 s |
 | `make compat` | Contract version compatibility check | ~1 s |
 | `make governance` | Re-render governance artifacts; fails if they drift from git | ~1 s |
@@ -39,6 +39,8 @@ cloud credentials, no network after the first run.
 | `./scripts/sbt test` | ScalaTest for the gold job | ~30 s (first run: minutes) |
 | `make check` | **All gates above**: run before declaring work done | ~3–5 min |
 | `make demo` | Full end-to-end pipeline run with summary | ~3 min |
+| `make lineage` / `lineage-gold` / `lineage-report` | Row-level lineage steps (need `LAKEHOUSE_LINEAGE=on`, `LINEAGE_PEPPER`); the demo runs them when on | ~10-40 s each |
+| `make bench-lineage` | Lineage overhead benchmark (off vs on); rewrites `docs/benchmarks/lineage-overhead.md` | 30+ min |
 | `make clean` | Delete all generated data (`data/`, `.dbt_fixtures/`) | instant |
 | `make fmt` | Auto-format + autofix lint | ~2 s |
 
@@ -61,15 +63,15 @@ Actions or other hosted CI.
 | `quality/expectations/` | DQ framework (`checks.py`, `runner.py`) and `suites/*.yaml` | Python/YAML |
 | `transform/dbt_project/` | dbt `staging/` + `marts/` models over Parquet exports | SQL |
 | `governance/unity_catalog/` | `grants.yaml` (source) → `generated/` (derived; never hand-edit) | YAML/Python |
-| `lineage/` | Row-level lineage: event ids, `_lin_*` stamping, `lineage/events`, `row_edges`, gold edges, SQL reports, `purge_key` (phases 2-6 of 7; see its README) | Python |
+| `lineage/` | Row-level lineage: event ids, `_lin_*` stamping, `lineage/events`, `row_edges`, gold edges, SQL reports, `purge_key` (phases 2-7; see its README) | Python |
 | `observability/metrics/` | Metrics table writer, HTML report, Streamlit dashboard | Python |
 | `ai/rag_pipeline/` | Synthetic governance corpus, chunker, hashing embedder, retrieval | Python |
 | `ai/agents/incident_reporter/` | Deterministic detectors + template/Claude narration | Python |
 | `orchestration/demo.py` | Runs every stage as a subprocess with one shared `run_id` | Python |
-| `scripts/` | `sbt` bootstrap, `run_gold.sh` (spark-submit), `make_dbt_fixtures.py` | Shell/Python |
+| `scripts/` | `sbt` bootstrap, `run_gold.sh` (spark-submit), `make_dbt_fixtures.py`, `bench_lineage.py` | Shell/Python |
 | `platform/` | Optional docker compose (Kafka path) and Terraform (Databricks on AWS); never needed locally | YAML/HCL/SQL |
 | `tests/unit/<module>/`, `tests/integration/` | pytest suites | Python |
-| `docs/architecture.md`, `docs/adr/` | Architecture narrative and 7 ADRs | Markdown |
+| `docs/architecture.md`, `docs/adr/` | Architecture narrative and 8 ADRs | Markdown |
 | `data/` | **Generated output only**; disposable, git-ignored | — |
 
 Modules communicate through data (Delta tables, Parquet exports, JSON
@@ -176,4 +178,4 @@ function, unit-tested), run `./scripts/sbt test`, then delete
   SparkSession is marked `@pytest.mark.spark` (or module-level
   `pytestmark`); cross-layer flows in `tests/integration/`.
 - Module READMEs explain *why*; significant design trade-offs get an ADR in
-  `docs/adr/` (next number: 008).
+  `docs/adr/` (next number: 009).

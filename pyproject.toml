@@ -7,6 +7,8 @@ name = "lakehouse-platform"
 version = "0.1.0"
 description = "Local-first lakehouse: Medallion architecture, CDC, Delta Lake, dbt, governance, and applied LLM engineering on a synthetic e-commerce domain."
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.11,<3.12"
 authors = [{ name = "Chris Lu" }]
 dependencies = [
