@@ -11,7 +11,7 @@ EVENTS ?= 2000
 SEED ?= 42
 CORRUPT_PCT ?= 2
 
-.PHONY: help sync up down cdc batch bronze copy-into silver lineage lineage-gold lineage-report lineage-proof bench-lineage export gold dbt dbt-fixtures dq rag agent report dashboard demo test test-fast lint fmt compat governance check clean
+.PHONY: help sync up down cdc batch bronze copy-into silver lineage lineage-gold lineage-report lineage-proof bench-lineage export gold dbt dbt-fixtures dq rag agent report dashboard demo test test-fast lint fmt compat governance crypto-doctor check clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -90,6 +90,9 @@ test-fast: ## Run only the tests that need no JVM
 
 compat: ## Verify every contract version lineage is backward compatible
 	$(UV) run python -m quality.contracts.compat
+
+crypto-doctor: ## Report whether the TLS stacks in this env can do hybrid PQC (offline, informational)
+	$(UV) run python -m scripts.crypto_doctor
 
 governance: ## Re-render governance artifacts and fail if they drifted from git
 	$(UV) run python -m governance.unity_catalog.render
