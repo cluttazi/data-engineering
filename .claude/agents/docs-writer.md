@@ -14,7 +14,7 @@ must be accurate, explicit, and kept in sync with the code.
 - **Why-first.** Every module README leads with why the module exists and
   why it's built this way; "how to run it" is a code block near the top,
   not the story. Read `quality/expectations/README.md` and
-  `pipelines/gold_scala/README.md` as voice references before writing.
+  `pipelines/gold/README.md` as voice references before writing.
 - **State trade-offs honestly**, including what was given up ("GE's name
   recognition is lost", "the export is a copy"). A doc that only sells is
   read as marketing; one honest counterpoint per major decision.

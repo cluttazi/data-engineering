@@ -1,6 +1,6 @@
 # lakehouse-platform
 
-> Local-first data-pipelines reference project: Debezium-style CDC events for a synthetic e-commerce domain flow through a Delta Lake medallion architecture (bronze streaming with quarantine, contract-enforced SCD2 silver, Scala gold job) into dbt marts on DuckDB, with data quality, governance-as-code, run metrics, an offline RAG pipeline and a deterministic incident agent. Runs on one machine with Python 3.11, Java 21 and uv; `make demo` runs everything, `make check` runs every quality gate.
+> Local-first data-pipelines reference project: Debezium-style CDC events for a synthetic e-commerce domain flow through a Delta Lake medallion architecture (bronze streaming with quarantine, contract-enforced SCD2 silver, PySpark gold job) into dbt marts on DuckDB, with data quality, governance-as-code, run metrics, an offline RAG pipeline and a deterministic incident agent. Runs on one machine with Python 3.11, Java 21 and uv; `make demo` runs everything, `make check` runs every quality gate.
 
 Read AGENTS.md first if you are an agent that will change code: it has the commands, the repository map, the data model and the invariants that must not break.
 
@@ -21,12 +21,13 @@ Read AGENTS.md first if you are an agent that will change code: it has the comma
 - [006 File vs Kafka dual-mode transport](docs/adr/006-file-vs-kafka-dual-mode-transport.md)
 - [007 ANSI mode on](docs/adr/007-ansi-mode-on.md)
 - [008 Row-level lineage](docs/adr/008-row-level-lineage.md): event ids, row tracking + CDF, hashed keys
+- [009 Python gold job](docs/adr/009-python-gold-job.md): why the Scala gold module was replaced by PySpark
 
 ## Modules
 
 - [CDC simulator](ingestion/cdc_simulator/README.md): seeded, deterministic Debezium envelopes
 - [Batch landing](ingestion/batch_landing/README.md): CSV/JSON/Parquet reference drops
-- [Gold (Scala)](pipelines/gold_scala/README.md): daily subscription metrics with fraud-screening flags
+- [Gold](pipelines/gold/README.md): daily subscription metrics with fraud-screening flags
 - [dbt project](transform/dbt_project/README.md): staging and PII-minimized marts
 - [Data contracts](quality/contracts/README.md): versioned YAML schemas, compatibility rules
 - [Data quality](quality/expectations/README.md): declarative suites, severities, results as data

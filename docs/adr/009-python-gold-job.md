@@ -1,0 +1,46 @@
+# ADR 009: Gold is a PySpark job; the Scala module is removed
+
+Status: accepted · Date: 2026-12 · Supersedes the "why a Scala module" rationale of the
+former `pipelines/gold_scala/README.md`
+
+## Context
+
+Gold (`subscription_daily_metrics`) was a Scala Spark job (182 lines of logic, a 111-line
+metrics writer, a ScalaTest spec, `build.sbt`, an sbt bootstrap script and a
+`spark-submit` wrapper). It was chosen to demonstrate JVM Spark and cross-language
+platform contracts. It carried real costs:
+
+- a second toolchain and a downloaded build launcher (a supply-chain surface; the crypto
+  audit found it was fetched without any integrity check);
+- two more version pins to keep in lockstep with `pyproject.toml` (`build.sbt`,
+  `DELTA_PACKAGE`), and a jar that goes stale after edits;
+- a metrics schema duplicated in Scala and Python;
+- it could not run in restricted-network environments, so gold, the demo and `make
+  check` could not be verified there.
+
+Nothing in the job needs the JVM: it is a pure DataFrame transformation.
+
+## Decision
+
+Replace it with `pipelines/gold` (`aggregates.py`, `job.py`). The transformation is the
+line-by-line PySpark port that the lineage work already used as a test double, promoted to
+production; every case of the old ScalaTest spec lives on in `tests/unit/gold`. The job
+reads the same inputs, writes the same table (same columns, overwrite with
+`overwriteSchema`) and records metrics through `track_step` under the same pipeline and
+step names. `pipelines/gold_scala`, `scripts/sbt`, `scripts/run_gold.sh` and the sbt
+checksum helper were deleted.
+
+## Consequences
+
+- One language and one toolchain. Hard rule 1 now covers only the `pyspark`/`delta-spark`
+  pins; hard rule 4 became "one owner for the metrics schema".
+- `make check` and `make demo` run end to end anywhere the Python pipeline runs. The first
+  full green demo (with and without lineage) was run when this landed.
+- Given up: compile-time typed Datasets and the demonstration of a JVM module. The
+  contract, DQ and parity checks (`lineage gold`) guard gold's shape instead.
+- **Equivalence caveat:** the Scala job could not be run in the environment where this was
+  done, so its real output was never diffed against the Python job's. The evidence is the
+  replayed spec cases, the unchanged gold schema, the lineage parity guard (recomputed
+  groups equal gold groups), the DQ suites over gold and the dbt tests. A seeded run
+  (`SEED=42`) from the old jar, if one exists, is the definitive comparison.
+- Databricks mapping changes from a jar task to a Python task.

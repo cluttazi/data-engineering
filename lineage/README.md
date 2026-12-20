@@ -28,7 +28,7 @@ flowchart LR
     SV --> ED["edge builder<br/>row_id + commit version"]
     ED --> RE[("lineage/row_edges")]
     ED -->|"CDF: physical deletes"| PR[("lineage/purged_rows")]
-    SV --> GD["gold (Scala job)"]
+    SV --> GD["gold (PySpark job)"]
     GD --> GE["gold edges<br/>full / summary / sampled<br/>+ parity guard"]
     GE --> RE
     EV & RE & PR & SV --> REL["reports: trace back, entity history,<br/>reconciliation, deletion proof"]
@@ -85,8 +85,7 @@ agrees with the contributor groups derived from silver, then links each
 
 The current silver subscription and customer rows joined onto a gold row are always
 recorded in full. `fx_rates` (batch files, no event ids) is not covered.
-`tests/gold_reference.py` is a tested Python port of the Scala job, used where sbt
-cannot run; the runtime parity guard checks the real Scala output.
+Gold is produced by `pipelines/gold/job.py`; the runtime parity guard checks its real output.
 
 ### Reports
 
@@ -142,8 +141,6 @@ the methodology, numbers and what is excluded are in
   SCD2 `MERGE INTO` is the CDC step; `pipelines/silver/applier.py` is the seam for an
   AUTO CDC adapter. Whether row tracking and CDF work on AUTO CDC targets, and how
   `except_column_list` / sequencing interact with `_lin_*`, still has to be validated there.
-* **Gold is verified against a Python port**, not the Scala job, in this environment (sbt
-  cannot download here). The runtime parity guard checks the real output when it runs.
 * **`fx_rates` is not covered**: it changes gold values but is loaded from files with no
   event ids.
 * **`summary` gold edges cannot list or attribute contributors** from edges alone;

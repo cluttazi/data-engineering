@@ -10,7 +10,7 @@ docs start at `README.md`.
 seeded simulator emits Debezium-style CDC events for a synthetic e-commerce
 domain. They flow through bronze (raw + quarantine, Spark Structured
 Streaming), silver (contract-enforced, SCD2 via Delta `MERGE INTO`), gold
-(Scala Spark job), and dbt marts on DuckDB, with data quality,
+(PySpark job), and dbt marts on DuckDB, with data quality,
 governance-as-code, run metrics, an offline RAG pipeline and a deterministic
 incident agent around them. Everything runs on one machine: no Docker, no
 cloud credentials, no network after the first run.
@@ -23,20 +23,19 @@ cloud credentials, no network after the first run.
   `export JAVA_HOME=/opt/homebrew/opt/openjdk@21 PATH="$JAVA_HOME/bin:$PATH"`.
 - `uv sync --group dev` installs everything. Always run Python through
   `uv run …` (or `make`); never `pip install` into the system interpreter.
-- First run downloads Delta jars from Maven Central (Ivy cache) and the sbt
-  launcher (`.tools/`). Later runs are offline.
+- First run downloads Delta jars from Maven Central (Ivy cache). Later runs are
+  offline.
 
 ## Commands (run from the repo root)
 
 | Command | Purpose | Typical time |
 |---|---|---|
-| `make test-fast` | Tests that need no JVM (115 tests) | ~15 s |
-| `make test` | All pytest, incl. Spark integration (178 tests) | ~15 min |
+| `make test-fast` | Tests that need no JVM (110 tests) | ~15 s |
+| `make test` | All pytest, incl. Spark integration (176 tests) | ~15 min |
 | `make lint` | `ruff check` + `ruff format --check` + `mypy` (strict) | ~20 s |
 | `make compat` | Contract version compatibility check | ~1 s |
 | `make governance` | Re-render governance artifacts; fails if they drift from git | ~1 s |
 | `make dbt-fixtures` | Hermetic dbt build over tiny fixtures (no Spark) | ~10 s |
-| `./scripts/sbt test` | ScalaTest for the gold job | ~30 s (first run: minutes) |
 | `make check` | **All gates above**: run before declaring work done | ~3–5 min |
 | `make demo` | Full end-to-end pipeline run with summary | ~3 min |
 | `make lineage` / `lineage-gold` / `lineage-report` | Row-level lineage steps (need `LAKEHOUSE_LINEAGE=on`, `LINEAGE_PEPPER`); the demo runs them when on | ~10-40 s each |
@@ -58,7 +57,7 @@ Actions or other hosted CI.
 | `ingestion/batch_landing/` | Generators for `stores` (CSV), `products` (JSON), `fx_rates` (Parquet) | Python |
 | `pipelines/bronze/` | `job.py` CDC streaming + quarantine; `copy_into.py` batch file ledger; `sources.py` file/Kafka transport | Python |
 | `pipelines/silver/` | `enforcement.py` contract checks, `scd2.py` MERGE logic, `job.py`, `export_for_dbt.py` | Python |
-| `pipelines/gold_scala/` | `DailySubscriptionAggregates.scala`, `MetricsWriter.scala`, ScalaTest spec, `build.sbt` | Scala |
+| `pipelines/gold/` | `aggregates.py` (pure `aggregate`), `job.py` (read silver + FX, overwrite gold, record metrics) | Python |
 | `quality/contracts/definitions/` | **Source of truth** for every entity schema (`<entity>.v<N>.yaml`) | YAML |
 | `quality/contracts/` | Pydantic contract models, Spark schema compiler, `compat.py` | Python |
 | `quality/expectations/` | DQ framework (`checks.py`, `runner.py`) and `suites/*.yaml` | Python/YAML |
@@ -70,10 +69,10 @@ Actions or other hosted CI.
 | `ai/rag_pipeline/` | Synthetic governance corpus, chunker, hashing embedder, retrieval | Python |
 | `ai/agents/incident_reporter/` | Deterministic detectors + template/Claude narration | Python |
 | `orchestration/demo.py` | Runs every stage as a subprocess with one shared `run_id` | Python |
-| `scripts/` | `sbt` bootstrap, `run_gold.sh` (spark-submit), `make_dbt_fixtures.py`, `bench_lineage.py` | Shell/Python |
+| `scripts/` | `make_dbt_fixtures.py`, `bench_lineage.py`, `crypto_doctor.py` | Python |
 | `platform/` | Optional docker compose (Kafka path) and Terraform (Databricks on AWS); never needed locally | YAML/HCL/SQL |
 | `tests/unit/<module>/`, `tests/integration/` | pytest suites | Python |
-| `docs/architecture.md`, `docs/adr/` | Architecture narrative and 8 ADRs | Markdown |
+| `docs/architecture.md`, `docs/adr/` | Architecture narrative and 9 ADRs | Markdown |
 | `data/` | **Generated output only**; disposable, git-ignored | — |
 
 Modules communicate through data (Delta tables, Parquet exports, JSON
@@ -103,18 +102,17 @@ DQ suites pass with 0 warnings.
 ## Hard rules (invariants — breaking one is a bug)
 
 1. **Version lockstep.** `pyspark==4.1.1` + `delta-spark==4.3.1`
-   (`pyproject.toml`) must match `sparkVersion`/`deltaVersion` in
-   `pipelines/gold_scala/build.sbt` and `DELTA_PACKAGE`
-   (`io.delta:delta-spark_4.1_2.13:4.3.1`) in `scripts/run_gold.sh`. Never
-   downgrade to Spark 3.5 (incompatible with Java 21).
+   (`pyproject.toml`) move together. Never downgrade to Spark 3.5
+   (incompatible with Java 21).
 2. **ANSI mode stays on** (ADR 007). Parse untrusted data with permissive
    `from_json` / `try_cast`; never set `spark.sql.ansi.enabled=false`.
 3. **Contracts are the source of truth.** Schema changes need a new contract
    version that passes `make compat` (only additive nullable fields and enum
    widening are compatible). After changing contracts or `grants.yaml`, run
    `make governance` and commit `governance/unity_catalog/generated/`.
-4. **Metrics schema is cross-language.** `observability/metrics/writer.py`
-   `METRICS_SCHEMA` and `MetricsWriter.scala` must change together.
+4. **One owner for the metrics schema.** `observability/metrics/writer.py`
+   `METRICS_SCHEMA` defines the table; every step records through `track_step` /
+   `write_metric`, never by writing the metrics table directly.
 5. **Quarantine over fail-fast** (ADR 004). Bad *records* go to a quarantine
    table with a named reason; bad *systems* raise.
 6. **Determinism.** Generators use only the seeded `rng`/`faker` and the
@@ -148,9 +146,8 @@ that reference it.
 `data/run/dq/*.json`, then `make report && make agent`. Playbook:
 `.claude/skills/dq-auditor/SKILL.md`.
 
-**Change gold logic:** edit `DailySubscriptionAggregates.aggregate` (pure
-function, unit-tested), run `./scripts/sbt test`, then delete
-`pipelines/gold_scala/target` so `run_gold.sh` rebuilds the jar.
+**Change gold logic:** edit `pipelines/gold/aggregates.py::aggregate` (pure
+function), update `tests/unit/gold/test_aggregates.py`, then `make gold`.
 
 ## Verifying your work
 
@@ -167,8 +164,6 @@ function, unit-tested), run `./scripts/sbt test`, then delete
 - **Freshness warnings** when running `make dq` standalone: data uses a
   2026-01-01 logical clock. Set
   `LAKEHOUSE_DQ_REFERENCE_TIME=2026-01-02T00:00:00+00:00` (the demo does this).
-- **Gold jar is stale** after Scala edits: `run_gold.sh` only builds when no
-  jar exists in `pipelines/gold_scala/target/`.
 - **Spark tests are slow** to start (one shared session per pytest run);
   use `make test-fast` while iterating on non-Spark code.
 - `LAKEHOUSE_ROOT` relocates all storage; the demo passes the matching
@@ -179,9 +174,9 @@ function, unit-tested), run `./scripts/sbt test`, then delete
 - Conventional commits (`feat(bronze): …`, `fix(silver): …`, `docs: …`).
 - Type hints everywhere; mypy strict. Untyped third-party deps get a
   targeted override in `pyproject.toml`, never a blanket ignore.
-- Ruff, line length 100. Scala formatted per `.scalafmt.conf`.
+- Ruff, line length 100.
 - Tests: unit tests in `tests/unit/<module>/`; anything that starts a
   SparkSession is marked `@pytest.mark.spark` (or module-level
   `pytestmark`); cross-layer flows in `tests/integration/`.
 - Module READMEs explain *why*; significant design trade-offs get an ADR in
-  `docs/adr/` (next number: 009).
+  `docs/adr/` (next number: 010).

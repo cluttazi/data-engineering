@@ -29,9 +29,8 @@ uv sync --group dev   # create the Python environment
 make demo             # run the whole pipeline end-to-end (~3 min)
 ```
 
-The first run also downloads the Delta Lake jars from Maven Central and
-bootstraps `sbt` for the Scala job (`scripts/sbt`). Both are cached, so
-later runs are faster and work offline.
+The first run also downloads the Delta Lake jars from Maven Central. They are
+cached, so later runs are faster and work offline.
 
 A successful run ends with:
 
@@ -42,7 +41,7 @@ A successful run ends with:
   [     ok] bronze_copy_into            16.9s
   [     ok] silver_historize            25.5s
   [     ok] silver_export               20.4s
-  [     ok] gold_scala                  17.9s
+  [     ok] gold                        17.9s
   [     ok] dbt_build                    4.1s
   [     ok] data_quality                21.9s
   [     ok] observability_report        11.3s
@@ -66,7 +65,7 @@ flowchart LR
     T --> BR["BRONZE<br/>raw events + quarantine<br/>Structured Streaming"]
     LEDGER --> BR
     BR --> SV["SILVER<br/>contracts enforced<br/>SCD2 MERGE INTO"]
-    SV --> GD["GOLD<br/>Scala/sbt job<br/>fraud screening flags"]
+    SV --> GD["GOLD<br/>PySpark job<br/>fraud screening flags"]
     SV --> EX["Parquet export"] --> DBT["dbt + DuckDB<br/>staging → marts"]
     SV & GD --> DQ["DQ suites"]
     BR & SV & GD & DQ -.-> M["pipeline_run_metrics<br/>one Delta table, both languages"]
@@ -87,17 +86,17 @@ flowchart LR
    violations are quarantined, duplicates dropped, and history is kept as
    **SCD Type 2** via Delta `MERGE INTO`. Deletes close a record's history
    instead of erasing it.
-4. **Gold.** A Scala/Spark job builds per-subscription daily order metrics
+4. **Gold.** A PySpark job builds per-subscription daily order metrics
    with fraud-screening flags (large orders, high velocity, split orders).
 5. **Analytics.** Silver is exported to Parquet and dbt builds staging
    views and PII-minimized marts in DuckDB.
-6. **Quality and operations.** DQ suites check silver and gold. Every step,
-   Python or Scala, writes to one metrics table. A rule-based incident agent
+6. **Quality and operations.** DQ suites check silver and gold. Every step
+   writes to one metrics table. A rule-based incident agent
    turns failures and anomalies into a Markdown report.
 
 Full narrative and the local → production mapping are in
 [`docs/architecture.md`](docs/architecture.md); design trade-offs are in
-[`docs/adr/`](docs/adr) (8 ADRs).
+[`docs/adr/`](docs/adr) (9 ADRs).
 
 ## The sample domain
 
@@ -118,20 +117,18 @@ dbt marts: `dim_customers`, `fct_orders`, `mart_returns_funnel`.
 
 ## Languages
 
-Share of the hand-written code, by non-blank lines (5,808 lines total;
+Share of the hand-written code, by non-blank lines (10,051 lines total;
 `uv.lock`, YAML config/contracts and Markdown docs excluded):
 
 | Language | Lines | Share | Used for |
 |---|---:|---:|---|
-| Python | 4,726 | 81.4% | Ingestion, bronze/silver Spark pipelines (PySpark), contracts, DQ framework, governance rendering, observability, RAG + incident agent, orchestration, tests |
-| Scala | 440 | 7.6% | Gold-layer Spark job, its metrics writer and ScalaTest suite (`pipelines/gold_scala`) |
-| HCL (Terraform) | 299 | 5.1% | Optional Databricks + Unity Catalog deployment on AWS (`platform/terraform`) |
-| SQL | 217 | 3.7% | dbt staging and mart models (DuckDB) and the Postgres source schema |
-| Makefile | 72 | 1.2% | Task runner: demo, individual stages, quality gates |
-| Shell | 54 | 0.9% | sbt bootstrap and the gold `spark-submit` wrapper (`scripts/`) |
+| Python | 9,278 | 92.3% | Ingestion, bronze/silver/gold Spark pipelines (PySpark), contracts, DQ framework, governance rendering, row-level lineage, observability, RAG + incident agent, orchestration, tests |
+| SQL | 391 | 3.9% | dbt staging and mart models (DuckDB), the Postgres source schema and the lineage report views |
+| HCL (Terraform) | 299 | 3.0% | Optional Databricks + Unity Catalog deployment on AWS (`platform/terraform`) |
+| Makefile | 83 | 0.8% | Task runner: demo, individual stages, quality gates |
 
 Declarative YAML (pipeline config, data contracts, DQ suites, grants, dbt
-schemas) adds about 700 more lines, and the Markdown docs about 1,200.
+schemas) adds about 700 more lines, and the Markdown docs about 1,800.
 
 ## Common commands
 
@@ -146,7 +143,7 @@ schemas) adds about 700 more lines, and the Markdown docs about 1,200.
 | `make test` | pytest: unit + Spark integration (SCD2 invariants, exact quarantine counts) |
 | `make test-fast` | Only the tests that need no JVM |
 | `make lint` / `make fmt` | ruff + strict mypy / auto-format |
-| `make check` | **Every quality gate**: lint, contract compatibility, governance drift, tests, hermetic dbt build, ScalaTest |
+| `make check` | **Every quality gate**: lint, contract compatibility, governance drift, tests, hermetic dbt build |
 | `make clean` | Delete all generated data |
 
 There is no hosted CI; `make check` is the gate to run before committing.
@@ -223,7 +220,7 @@ or new required fields. The `pipeline-scaffolder` Claude Code skill in
 ```
 config/         lakehouse.yaml: storage paths, entities, Spark settings
 ingestion/      CDC simulator (Debezium envelopes) + batch landing generator
-pipelines/      bronze (streaming + COPY INTO) · silver (contracts, SCD2) · gold_scala (sbt)
+pipelines/      bronze (streaming + COPY INTO) · silver (contracts, SCD2) · gold (PySpark)
 transform/      dbt project on DuckDB over exported silver snapshots
 quality/        versioned data contracts + DQ framework and suites
 governance/     Unity Catalog grants-as-code, generated PII tags, compliance mapping
@@ -231,7 +228,7 @@ observability/  cross-language metrics table, HTML report, Streamlit dashboard
 ai/             offline RAG pipeline + incident-report agent
 orchestration/  the end-to-end demo driver
 platform/       optional docker compose (Postgres/Redpanda/MinIO) + Terraform for Databricks on AWS
-scripts/        sbt bootstrap, gold spark-submit wrapper, dbt fixtures
+scripts/        lineage benchmark, crypto doctor, dbt fixtures
 docs/           architecture + ADRs
 ```
 
@@ -247,9 +244,9 @@ workspace + Unity Catalog setup on AWS; it is never needed for the local run.
 - **Bronze reads 0 rows after you edited files under `data/`**: the
   streaming checkpoint still remembers the old files. Run `make clean`
   instead of deleting parts of `data/` by hand.
-- **First run is slow or fails offline**: the Delta jars and sbt come from
+- **First run is slow or fails offline**: the Delta jars come from
   Maven Central on first use. Run once with network access; afterwards they
-  are cached in `~/.ivy2*` and `.tools/`.
+  are cached in `~/.ivy2*`.
 
 ## Row-level lineage (optional)
 

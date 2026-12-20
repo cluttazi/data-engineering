@@ -28,7 +28,7 @@ flowchart LR
     end
 
     subgraph GOLD["Gold — business aggregates"]
-        SCALA["Scala Spark job<br/>fraud screening flags"]
+        GOLD["PySpark gold job<br/>fraud screening flags"]
     end
 
     subgraph ANALYTICS["Analytics (dbt + DuckDB)"]
@@ -54,15 +54,15 @@ flowchart LR
     BCOPY --> EXPORT
     ENF --> SQUAR
     ENF --> SCD
-    SCD --> SCALA
+    SCD --> GOLD
     SCD --> EXPORT
     EXPORT --> STG --> MARTS
-    SCALA --> DQ
+    GOLD --> DQ
     SCD --> DQ
     BSTREAM -.metrics.-> METRICS
     BCOPY -.metrics.-> METRICS
     SCD -.metrics.-> METRICS
-    SCALA -.metrics.-> METRICS
+    GOLD -.metrics.-> METRICS
     DQ --> METRICS
     METRICS --> AGENT
     DQ --> AGENT
@@ -88,9 +88,9 @@ flowchart LR
    007); violations quarantine with named rules; version chains are
    recomputed and MERGEd as SCD Type 2 (ADR 002); deletes close chains,
    satisfying erasure without destroying audit history.
-5. **Gold aggregates in Scala** — per-subscription daily order metrics with
-   fraud-screening flags — proving the JVM half of the platform and writing to
-   the same metrics table as the Python side.
+5. **Gold aggregates in PySpark** — per-subscription daily order metrics with
+   fraud-screening flags, a pure function over silver (ADR 009) that writes to
+   the same metrics table as every other step.
 6. **Analytics runs on dbt + DuckDB over explicit Parquet exports** (ADR
    003): staging narrows SCD2 to current state; marts are PII-minimized by
    construction, mirroring the Unity Catalog grant model.
@@ -112,7 +112,7 @@ flowchart LR
 | `data/lakehouse/{bronze,silver,gold}` paths | Unity Catalog catalogs on S3 external locations |
 | Directory conventions | Catalog/schema grants, `ISOLATED` catalogs |
 | File landing zone / Redpanda | Debezium → Kafka/MSK, or Auto Loader on S3 drops |
-| `scripts/run_gold.sh` spark-submit | Databricks Jobs (jar task) |
+| `python -m pipelines.gold.job` | Databricks Jobs (Python task) |
 | dbt-duckdb over exports | dbt-databricks over UC tables |
 | Metrics Delta table | Same table, UC-governed; feeds real alerting |
 

@@ -86,7 +86,7 @@ only for **deletes**, which no longer exist in the snapshot.
 
 ## Phase 5 notes
 
-* Gold is overwritten by Scala without row tracking, so a gold row is
+* Gold is overwritten by the gold job without row tracking, so a gold row is
   `key_hash(subscription_id|order_date)` at the gold table's Delta version; one
   set of edges is written per gold run (O(runs x rows); retention is roadmap).
 * Strategy trade-offs: `summary` cannot enumerate contributors, so a deletion
@@ -95,11 +95,11 @@ only for **deletes**, which no longer exist in the snapshot.
   and states its coverage (`contrib_count`) on every edge.
 * The parity guard (recomputed contributor groups == gold groups, by count) runs
   before any edge is written and raises `LineageParityError`: untrustworthy
-  lineage is worse than none. It guards against drift between the Scala job and
-  the Python grouping.
-* `tests/gold_reference.py` ports the Scala `aggregate` to PySpark; all 7
-  ScalaTest cases are replayed against it. It is a test double and must change
-  with the Scala logic. The real Scala gold run is verified only where sbt works.
+  lineage is worse than none. It guards against drift between the gold job and
+  the lineage grouping.
+* When this phase was built, gold was still a Scala job; the PySpark port that the
+  lineage tests used became the production job (ADR 009), so the guard now runs
+  against the real job output.
 * Gap: `fx_rates` influences gold values but has no event ids.
 
 ## Phase 6 notes
@@ -129,8 +129,8 @@ only for **deletes**, which no longer exist in the snapshot.
   keeps the previous copyright line. The package ships `lineage/sql/*.sql` through the
   existing hatch `packages` entry (asserted in `tests/unit/lineage/test_packaging.py`).
 * Benchmark (`make bench-lineage`, `docs/benchmarks/lineage-overhead.md`): lineage adds about
-  +110% runtime and +300% / +450% storage at 2,000 / 20,000 events (cdc through edges; Scala
-  gold, dbt and DQ excluded). **Both targets (<10% runtime, <20% storage) are missed.**
+  +110% runtime and +300% / +450% storage at 2,000 / 20,000 events (cdc through edges; the gold
+  job, dbt and DQ excluded). **Both targets (<10% runtime, <20% storage) are missed.**
   Causes: a separate Spark JVM for the edge builder (~51-55 s), status-refinement MERGEs that
   rewrite `lineage/events` (stale files are ~80% of its on-disk size until `VACUUM`), and
   ten `_lin_*` columns on narrow synthetic rows. Mitigations are listed in the benchmark doc
