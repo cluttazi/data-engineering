@@ -5,13 +5,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from pyspark.sql import DataFrame, SparkSession
+from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 
-from lineage.gold import GOLD_TABLE
 from pipelines.bronze.job import events_table_path
 from pipelines.common.config import LakehouseConfig
-from pipelines.gold.aggregates import aggregate
+from pipelines.gold.job import run_gold
 
 TS = "2026-01-01T00:00:00.000+00:00"
 
@@ -127,22 +126,5 @@ def write_fx(spark: SparkSession, config: LakehouseConfig) -> None:
 
 
 def write_gold(spark: SparkSession, config: LakehouseConfig, run_id: str = "run-1") -> None:
-    """Produce gold with the tested Python port of the Scala aggregate."""
-    root = config.storage.lakehouse_root
-
-    def silver(name: str) -> DataFrame:
-        return spark.read.format("delta").load(str(root / "silver" / name))
-
-    gold = aggregate(
-        silver("subscriptions"),
-        silver("customers"),
-        silver("orders"),
-        spark.read.format("delta").load(str(root / "bronze/batch/fx_rates")),
-        run_id,
-    )
-    (
-        gold.write.format("delta")
-        .mode("overwrite")
-        .option("overwriteSchema", "true")
-        .save(str(root / GOLD_TABLE))
-    )
+    """Produce gold with the real gold job."""
+    run_gold(config, spark, run_id)

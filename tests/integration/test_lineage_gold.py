@@ -21,7 +21,7 @@ from lineage.edges import row_edges_path, state_path
 from lineage.gold import GOLD_TABLE
 from pipelines.bronze.job import run_bronze_stream
 from pipelines.common.config import LakehouseConfig
-from pipelines.gold.aggregates import aggregate
+from pipelines.gold.job import run_gold
 from pipelines.silver.job import run_silver
 from tests.conftest import DEFAULT_ENTITIES, make_config
 from tests.lineage_helpers import drop, event, event_id, order_event, subscription_event
@@ -98,21 +98,8 @@ def _silver(spark: SparkSession, config: LakehouseConfig, name: str) -> DataFram
 
 
 def _write_gold(spark: SparkSession, config: LakehouseConfig, run_id: str = "run-1") -> DataFrame:
-    root = _root(config)
-    gold = aggregate(
-        _silver(spark, config, "subscriptions"),
-        _silver(spark, config, "customers"),
-        _silver(spark, config, "orders"),
-        spark.read.format("delta").load(str(root / "bronze/batch/fx_rates")),
-        run_id,
-    )
-    (
-        gold.write.format("delta")
-        .mode("overwrite")
-        .option("overwriteSchema", "true")
-        .save(str(root / GOLD_TABLE))
-    )
-    return spark.read.format("delta").load(str(root / GOLD_TABLE))
+    run_gold(config, spark, run_id)
+    return spark.read.format("delta").load(str(_root(config) / GOLD_TABLE))
 
 
 def _reset(config: LakehouseConfig) -> None:
