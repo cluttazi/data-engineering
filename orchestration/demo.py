@@ -81,7 +81,7 @@ def build_steps(events: int, seed: int, corrupt_pct: str) -> list[Step]:
         Step("silver_historize", [*python, "pipelines.silver.job"]),
         *lineage_steps,
         Step("silver_export", [*python, "pipelines.silver.export_for_dbt"]),
-        Step("gold_scala", [str(REPO_ROOT / "scripts" / "run_gold.sh")], timeout_s=1200),
+        Step("gold", [*python, "pipelines.gold.job"], timeout_s=1200),
         *lineage_gold_steps,
         *lineage_report_steps,
         Step(

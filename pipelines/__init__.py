@@ -1,1 +1,1 @@
-"""Medallion pipelines: bronze (raw), silver (validated), gold (Scala, aggregated)."""
+"""Medallion pipelines: bronze (raw), silver (validated), gold (aggregated)."""

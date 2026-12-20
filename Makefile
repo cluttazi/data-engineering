@@ -58,8 +58,8 @@ bench-lineage: ## Benchmark lineage overhead (off vs on; ~30+ min) and write doc
 export: ## Export silver snapshots to Parquet for dbt
 	$(UV) run python -m pipelines.silver.export_for_dbt
 
-gold: ## Gold: run the Scala aggregation job via spark-submit
-	./scripts/run_gold.sh
+gold: ## Gold: recompute subscription_daily_metrics from silver
+	$(UV) run python -m pipelines.gold.job
 
 dbt: ## dbt build (DuckDB) over exported silver data
 	$(UV) run dbt build --project-dir transform/dbt_project --profiles-dir transform/dbt_project
@@ -105,7 +105,6 @@ dbt-fixtures: ## Hermetic dbt build over tiny committed-shape fixtures (no Spark
 		$(UV) run dbt build --project-dir transform/dbt_project --profiles-dir transform/dbt_project
 
 check: lint compat governance test dbt-fixtures ## All local quality gates (what CI would run)
-	./scripts/sbt test
 
 lint: ## Lint + type-check (ruff, mypy)
 	$(UV) run ruff check .

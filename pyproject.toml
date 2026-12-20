@@ -54,7 +54,6 @@ packages = [
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-extend-exclude = ["pipelines/gold_scala"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "C4", "RUF", "PL"]
@@ -75,7 +74,6 @@ strict = true
 # PySpark's Column/Row APIs leak `Any` through arithmetic and UDF boundaries;
 # warn_return_any would force pointless casts without catching real bugs.
 warn_return_any = false
-exclude = ["pipelines/gold_scala/"]
 
 [[tool.mypy.overrides]]
 module = ["delta.*", "confluent_kafka.*", "duckdb.*", "streamlit.*", "sentence_transformers.*"]

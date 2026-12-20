@@ -8,12 +8,12 @@ A gold row (grain: subscription x order date) is built from
 * **direct sources** — the *current* silver ``subscriptions`` and ``customers``
   rows joined onto it. Always recorded in full, whatever the strategy.
 
-Gold is written by the Scala job with ``overwrite`` and no row tracking, so a
+Gold is written by ``pipelines/gold/job.py`` with ``overwrite`` and no row tracking, so a
 gold row's identity is ``key_hash(subscription_id|order_date)`` and its
 "version" is the gold table's Delta version (one set of edges per gold run).
 
 Before any edge is written, the grouping is recomputed from silver and compared
-with gold itself. If they disagree the Python lineage logic and the Scala job
+with gold itself. If they disagree the lineage logic and the gold job
 have drifted, and lineage that cannot be trusted is worse than none: the build
 raises (rule 5, bad *systems* raise) and writes nothing.
 
@@ -69,7 +69,7 @@ def gold_row_id(cfg: LineageConfig, subscription_id: Column, order_date: Column)
 
 
 def _contributors(spark: SparkSession, root: Path) -> DataFrame:
-    """Silver orders that gold counts: same filter and date derivation as Scala."""
+    """Silver orders that gold counts: same filter and date derivation as the gold job."""
     orders = spark.read.format("delta").load(str(root / "silver" / "orders"))
     return orders.filter(F.col("status") != "cancelled").select(
         "subscription_id",

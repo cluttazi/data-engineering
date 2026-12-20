@@ -8,7 +8,7 @@ runtime < 10% and storage < 20% over the same pipeline without lineage. Numbers 
 - Each arm is a fresh run in a throwaway `LAKEHOUSE_ROOT` of the demo's real steps (`cdc_simulate`, `batch_landing`, `bronze_stream`, `bronze_copy_into`, `silver_historize`); the lineage arm adds `lineage_edges` and `LAKEHOUSE_LINEAGE=on`.
 - Arms alternate off/on for 3 repeats; the table shows the median.
 - Storage is bytes on disk under the lakehouse root (data files, `_change_data` and `_delta_log`), baseline vs `lineage/`.
-- **Excluded:** the Scala gold job, dbt, DQ suites and the observability report (cannot run in every environment; identical in both arms). Gold lineage is measured per strategy over gold built by the tested Python port, and its table is excluded from the storage comparison above.
+- **Excluded:** the gold job, dbt, DQ suites and the observability report (cannot run in every environment; identical in both arms). Gold lineage is measured per strategy over gold built by the gold aggregation, and its table is excluded from the storage comparison above.
 - Wall-clock times are indicative: the data is seeded, the machine is not.
 
 ## Environment
@@ -41,7 +41,7 @@ Runtime overhead **+113.3%** against a 10% target: **missed**. Run-to-run spread
 
 Storage overhead **+301.1%** against a 20% target: **missed**.
 
-Gold lineage (gold built by the Python port; one edge-building run per strategy):
+Gold lineage (gold built by the gold aggregation; one edge-building run per strategy):
 
 | strategy | `lineage gold` (s) | gold edges | edge storage added |
 |---|---:|---:|---:|
@@ -72,7 +72,7 @@ Runtime overhead **+107.8%** against a 10% target: **missed**. Run-to-run spread
 
 Storage overhead **+451.4%** against a 20% target: **missed**.
 
-Gold lineage (gold built by the Python port; one edge-building run per strategy):
+Gold lineage (gold built by the gold aggregation; one edge-building run per strategy):
 
 | strategy | `lineage gold` (s) | gold edges | edge storage added |
 |---|---:|---:|---:|
@@ -85,7 +85,7 @@ Gold lineage (gold built by the Python port; one edge-building run per strategy)
 
 **Result.** At 2,000 and 20,000 events lineage adds about +110% runtime and about +300% /
 +450% on-disk storage over the same pipeline without lineage. Neither the <10% runtime nor
-the <20% storage target is met. Scala gold, dbt and DQ are excluded (see Method), so these
+the <20% storage target is met. The gold job, dbt and DQ are excluded (see Method), so these
 figures cover cdc, bronze, silver and edges only.
 
 **Runtime: where the time goes.** The lineage arm adds about 74 s (2,000 events) and 84 s

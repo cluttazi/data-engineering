@@ -7,9 +7,9 @@ Arms alternate (off, on, off, on, ...) so cache and thermal drift hit both
 equally; the median of ``--repeats`` runs is reported.
 
 Not measured (cannot run in every environment, and identical in both arms):
-the Scala gold job, dbt, DQ and the observability report. Gold *lineage* is
-measured separately, over gold produced by the tested Python port
-(``tests/gold_reference.py``), per aggregation strategy; producing that gold is
+the gold job, dbt, DQ and the observability report. Gold *lineage* is
+measured separately, over gold produced by the real gold job
+(``pipelines.gold.job``), per aggregation strategy; producing that gold is
 untimed and its table is excluded from every storage figure.
 
 Run: ``make bench-lineage`` (``uv run python -m scripts.bench_lineage``).
@@ -205,7 +205,7 @@ class GoldResult:
 
 
 def gold_arm(source: ArmRun, strategy: str, workdir: Path) -> GoldResult:
-    """Copy a lineage-on arm, build gold with the Python port, time `lineage gold`."""
+    """Copy a lineage-on arm, build gold with the gold job, time `lineage gold`."""
     root = Path(tempfile.mkdtemp(prefix=f"gold-{strategy}-", dir=workdir))
     shutil.copytree(source.root, root, dirs_exist_ok=True)
     with patched_env(LAKEHOUSE_ROOT=str(root), LAKEHOUSE_LINEAGE="on", LINEAGE_PEPPER=PEPPER):
@@ -284,7 +284,7 @@ def render_size(res: SizeResult) -> str:
         f"Storage overhead **{store_pct:+.1f}%** against a {TARGET_STORAGE_PCT:.0f}% target: "
         f"{verdict(store_pct, TARGET_STORAGE_PCT)}.",
         "",
-        "Gold lineage (gold built by the Python port; one edge-building run per strategy):",
+        "Gold lineage (gold built by the gold job; one edge-building run per strategy):",
         "",
         "| strategy | `lineage gold` (s) | gold edges | edge storage added |",
         "|---|---:|---:|---:|",
@@ -326,9 +326,9 @@ def render_doc(results: Sequence[SizeResult], repeats: int, preserved: str) -> s
         f"- Arms alternate off/on for {repeats} repeats; the table shows the median.",
         "- Storage is bytes on disk under the lakehouse root (data files, `_change_data` and "
         "`_delta_log`), baseline vs `lineage/`.",
-        "- **Excluded:** the Scala gold job, dbt, DQ suites and the observability report "
+        "- **Excluded:** the gold job, dbt, DQ suites and the observability report "
         "(cannot run in every environment; identical in both arms). Gold lineage is measured "
-        "per strategy over gold built by the tested Python port, and its table is excluded "
+        "per strategy over gold built by the gold job, and its table is excluded "
         "from the storage comparison above.",
         "- Wall-clock times are indicative: the data is seeded, the machine is not.",
         "",
