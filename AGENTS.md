@@ -30,8 +30,8 @@ cloud credentials, no network after the first run.
 
 | Command | Purpose | Typical time |
 |---|---|---|
-| `make test-fast` | Tests that need no JVM (78 tests) | ~15 s |
-| `make test` | All pytest, incl. Spark integration (140 tests) | ~15 min |
+| `make test-fast` | Tests that need no JVM (115 tests) | ~15 s |
+| `make test` | All pytest, incl. Spark integration (178 tests) | ~15 min |
 | `make lint` | `ruff check` + `ruff format --check` + `mypy` (strict) | ~20 s |
 | `make compat` | Contract version compatibility check | ~1 s |
 | `make governance` | Re-render governance artifacts; fails if they drift from git | ~1 s |
@@ -40,6 +40,7 @@ cloud credentials, no network after the first run.
 | `make check` | **All gates above**: run before declaring work done | ~3–5 min |
 | `make demo` | Full end-to-end pipeline run with summary | ~3 min |
 | `make lineage` / `lineage-gold` / `lineage-report` | Row-level lineage steps (need `LAKEHOUSE_LINEAGE=on`, `LINEAGE_PEPPER`); the demo runs them when on | ~10-40 s each |
+| `make crypto-doctor` | Offline report of which TLS stacks can negotiate hybrid PQC (ML-KEM); informational | ~2 s |
 | `make bench-lineage` | Lineage overhead benchmark (off vs on); rewrites `docs/benchmarks/lineage-overhead.md` | 30+ min |
 | `make clean` | Delete all generated data (`data/`, `.dbt_fixtures/`) | instant |
 | `make fmt` | Auto-format + autofix lint | ~2 s |
@@ -63,6 +64,7 @@ Actions or other hosted CI.
 | `quality/expectations/` | DQ framework (`checks.py`, `runner.py`) and `suites/*.yaml` | Python/YAML |
 | `transform/dbt_project/` | dbt `staging/` + `marts/` models over Parquet exports | SQL |
 | `governance/unity_catalog/` | `grants.yaml` (source) → `generated/` (derived; never hand-edit) | YAML/Python |
+| `config/crypto.yaml`, `pipelines/common/{crypto,envelope}.py` | Central crypto policy (allow-listed algorithms, pepper source) and versioned AEAD payloads; see `docs/crypto-agility.md` | YAML/Python |
 | `lineage/` | Row-level lineage: event ids, `_lin_*` stamping, `lineage/events`, `row_edges`, gold edges, SQL reports, `purge_key` (phases 2-7; see its README) | Python |
 | `observability/metrics/` | Metrics table writer, HTML report, Streamlit dashboard | Python |
 | `ai/rag_pipeline/` | Synthetic governance corpus, chunker, hashing embedder, retrieval | Python |
@@ -125,6 +127,10 @@ DQ suites pass with 0 warnings.
 10. **Lineage schemas and keys.** `lineage/` tables and `_lin_*` columns change together
     with `lineage/schemas.py` (and the SQL in `lineage/sql/`); never write a raw business
     key to anything under `lineage/` or its exports, only the pepper-hashed `key_hash`.
+11. **Crypto policy.** Algorithms come from `config/crypto.yaml` via `pipelines/common/crypto.py`;
+    never implement a primitive, never use MD5/SHA-1 for security, never commit a key or
+    pepper. Changing the key-hash algorithm or pepper alters stored data: it needs a
+    migration (`docs/crypto-agility.md`), not a config edit.
 
 ## Recipes
 

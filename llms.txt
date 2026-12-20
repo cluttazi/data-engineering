@@ -8,6 +8,7 @@ Read AGENTS.md first if you are an agent that will change code: it has the comma
 
 - [AGENTS.md](AGENTS.md): instructions for AI agents (commands, repo map, data model, hard rules, recipes, gotchas)
 - [README.md](README.md): human overview, quickstart, configuration, adapting to your own domain
+- [Crypto inventory](docs/crypto-inventory.md) and [crypto agility](docs/crypto-agility.md): where cryptography is used, PQC readiness, how to rotate keys or swap algorithms
 - [Architecture](docs/architecture.md): data flow narrative and local-to-production mapping
 
 ## Design decisions (ADRs)
