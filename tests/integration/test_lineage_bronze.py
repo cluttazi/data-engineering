@@ -45,7 +45,7 @@ def test_events_are_complete_idempotent_and_pii_free(
     spark: SparkSession, tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv(ENV_SWITCH, "on")
-    monkeypatch.setenv(ENV_PEPPER, "integration-pepper")
+    monkeypatch.setenv(ENV_PEPPER, "integration-pepper-0123456789-abcdefghijk")
     config = make_config(tmp_path_factory.mktemp("lineage-bronze"))
     landing = config.source.cdc_landing_dir
     # CUST-1: create, update, delete. CUST-2: create delivered twice (resend in a 2nd file).

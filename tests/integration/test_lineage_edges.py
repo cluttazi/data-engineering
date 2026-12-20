@@ -26,7 +26,7 @@ def config(
     tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
 ) -> LakehouseConfig:
     monkeypatch.setenv(ENV_SWITCH, "on")
-    monkeypatch.setenv(ENV_PEPPER, "integration-pepper")
+    monkeypatch.setenv(ENV_PEPPER, "integration-pepper-0123456789-abcdefghijk")
     base = make_config(tmp_path_factory.mktemp("lineage-edges"))
     return base.model_copy(
         update={"entities": [e for e in DEFAULT_ENTITIES if e.name == "customers"]}

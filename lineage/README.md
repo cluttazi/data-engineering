@@ -57,7 +57,7 @@ Use the library from Python: `from lineage import LineageConfig, LineageReports,
 ## Use
 
 ```bash
-export LAKEHOUSE_LINEAGE=on LINEAGE_PEPPER=<secret, >= 8 chars>
+export LAKEHOUSE_LINEAGE=on LINEAGE_PEPPER=<secret, >= 32 chars; python -c "import secrets; print(secrets.token_urlsafe(32))">
 make bronze silver lineage # stamps bronze rows (_lin_*), fills lineage/events, carries ids into silver
 ```
 

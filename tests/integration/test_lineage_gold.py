@@ -29,7 +29,7 @@ from tests.lineage_helpers import drop, event, event_id, order_event, subscripti
 
 pytestmark = [pytest.mark.spark, pytest.mark.integration]
 
-PEPPER = "integration-pepper"
+PEPPER = "integration-pepper-0123456789-abcdefghijk"
 DAY1, DAY2 = "2026-01-05", "2026-01-06"
 
 

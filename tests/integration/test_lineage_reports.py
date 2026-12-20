@@ -41,7 +41,7 @@ from tests.lineage_helpers import (
 
 pytestmark = [pytest.mark.spark, pytest.mark.integration]
 
-PEPPER = "integration-pepper"
+PEPPER = "integration-pepper-0123456789-abcdefghijk"
 NAMES = ["customers", "subscriptions", "orders"]
 DAY1 = "2026-01-05"
 

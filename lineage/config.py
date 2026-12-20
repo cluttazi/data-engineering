@@ -21,6 +21,11 @@ ENV_SAMPLE_N = "LINEAGE_SAMPLE_N"
 
 AGG_STRATEGIES = ("full", "summary", "sampled")
 
+# The pepper is the only secret protecting hashed business keys; business keys
+# (customer ids etc.) are low-entropy, so a short pepper is brute-forceable.
+# 32 characters is a floor, not a recommendation: generate 32+ random bytes.
+MIN_PEPPER_LENGTH = 32
+
 
 class LineageConfigError(RuntimeError):
     """Lineage was requested but cannot be run safely."""
@@ -42,9 +47,11 @@ class LineageConfig:
     sample_n: int = 5
 
     def __post_init__(self) -> None:
-        if self.hash_keys and len(self.pepper) < 8:
+        if self.hash_keys and len(self.pepper) < MIN_PEPPER_LENGTH:
             raise LineageConfigError(
-                f"hash_keys=True requires a pepper of at least 8 characters ({ENV_PEPPER})"
+                f"hash_keys=True requires a pepper of at least {MIN_PEPPER_LENGTH} characters "
+                f"({ENV_PEPPER}); generate one with: python -c 'import secrets; "
+                f"print(secrets.token_urlsafe(32))'"
             )
         if self.agg_strategy not in AGG_STRATEGIES:
             raise LineageConfigError(

@@ -28,7 +28,7 @@ def test_scd2_lineage_with_delete_late_duplicate_and_violation(
     spark: SparkSession, tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv(ENV_SWITCH, "on")
-    monkeypatch.setenv(ENV_PEPPER, "integration-pepper")
+    monkeypatch.setenv(ENV_PEPPER, "integration-pepper-0123456789-abcdefghijk")
     base = make_config(tmp_path_factory.mktemp("lineage-silver"))
     config = base.model_copy(
         update={"entities": [e for e in DEFAULT_ENTITIES if e.name == "customers"]}

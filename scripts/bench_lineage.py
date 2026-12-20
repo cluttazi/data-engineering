@@ -43,7 +43,8 @@ from tests.lineage_helpers import write_gold
 
 SEED = 42
 CORRUPT_PCT = "2"
-PEPPER = "bench-pepper-123"
+# Throwaway value for synthetic benchmark data; not a secret.
+PEPPER = "bench-pepper-0123456789-abcdefghijklmnop"
 STRATEGIES = ("summary", "sampled", "full")
 BASE_STEPS = (
     "cdc_simulate",

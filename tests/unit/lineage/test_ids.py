@@ -11,7 +11,7 @@ from lineage.ids import event_id, key_hash, lineage_op, quarantine_event_id
 
 pytestmark = pytest.mark.spark
 
-CFG = LineageConfig(pepper="unit-test-pepper")
+CFG = LineageConfig(pepper="unit-test-pepper-0123456789-abcdefghijkl")
 
 
 def _ids(spark: SparkSession, cfg: LineageConfig, rows: list[tuple[str, int, str, str]]):  # type: ignore[no-untyped-def]
@@ -49,7 +49,7 @@ def test_snapshot_read_and_create_are_the_same_lineage_op(spark: SparkSession) -
 
 def test_key_is_hashed_with_pepper_and_never_plain(spark: SparkSession) -> None:
     (row,) = _ids(spark, CFG, [("customers", 1, "c", "CUST-1")])
-    other = LineageConfig(pepper="a-different-pepper")
+    other = LineageConfig(pepper="a-different-pepper-0123456789-abcdefghijk")
     (row2,) = _ids(spark, other, [("customers", 1, "c", "CUST-1")])
     assert "CUST-1" not in row["kh"]
     assert row["kh"] != row2["kh"]  # pepper matters: no unsalted rainbow table
