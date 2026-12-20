@@ -25,6 +25,7 @@ ENV_CRYPTO_CONFIG = "LAKEHOUSE_CRYPTO_CONFIG"
 # Allowed key-hash algorithms -> digest size in bits (what Spark's ``sha2`` takes).
 KEY_HASH_BITS: dict[str, int] = {"sha256": 256, "sha384": 384, "sha512": 512}
 SUPPORTED_PEPPER_SOURCES = ("env",)
+PAYLOAD_ALGORITHMS = ("aes256gcm", "chacha20poly1305")
 
 
 class CryptoConfigError(ValueError):
@@ -46,11 +47,20 @@ class PepperPolicy(BaseModel):
     name: str = Field(default="LINEAGE_PEPPER", min_length=1)
 
 
+class PayloadPolicy(BaseModel):
+    """Algorithm and key id used to *seal* new payloads (opening follows the header)."""
+
+    model_config = ConfigDict(extra="forbid")
+    algorithm: Literal["aes256gcm", "chacha20poly1305"] = "aes256gcm"
+    key_id: str = Field(default="k1", pattern=r"^[A-Za-z0-9_-]{1,32}$")
+
+
 class CryptoConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
     version: Literal[1] = 1
     key_hash: KeyHashPolicy = KeyHashPolicy()
     pepper: PepperPolicy = PepperPolicy()
+    payload: PayloadPolicy = PayloadPolicy()
 
 
 def parse_crypto_config(raw: object) -> CryptoConfig:

@@ -17,3 +17,10 @@ pepper:
   # `kms` are reserved names for platform integrations and are rejected today.
   source: env
   name: LINEAGE_PEPPER
+
+payload:
+  # Used by pipelines/common/envelope.py when sealing new payloads. Old payloads stay
+  # readable because each carries its own algorithm and key id. Keys are never in
+  # this file: they come from a key provider (see docs/crypto-agility.md).
+  algorithm: aes256gcm   # aes256gcm | chacha20poly1305
+  key_id: k1
