@@ -8,7 +8,7 @@ import sys
 
 from pyspark.sql import DataFrame
 
-from lineage.config import LineageConfig, LineageConfigError
+from lineage.config import LineageConfig, LineageConfigError, check_crypto_marker
 from lineage.edges import build_all_edges
 from lineage.gold import build_gold_edges
 from lineage.reports import LineageReports, purge_key, write_report
@@ -35,6 +35,7 @@ def main(argv: list[str] | None = None) -> int:
     if lineage is None:
         raise LineageConfigError("lineage is off: set LAKEHOUSE_LINEAGE=on and LINEAGE_PEPPER")
     config = load_config()
+    check_crypto_marker(config.storage.lakehouse_root, lineage)
     if args.command == "gold":
         return _gold(config, lineage)
     if args.command in {"report", "trace", "history", "proof", "purge"}:

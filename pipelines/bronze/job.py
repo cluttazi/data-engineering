@@ -23,6 +23,7 @@ from pyspark.sql.types import LongType, StringType, StructField, StructType
 from lineage import (
     LineageConfig,
     SourceColumns,
+    check_crypto_marker,
     events_from_quarantine,
     events_from_stamped,
     lineage_events_path,
@@ -263,6 +264,8 @@ def run_bronze_stream(
     entities = [e.name for e in config.entities]
     counts = BronzeCounts()
     lineage = LineageConfig.from_env()
+    if lineage is not None:
+        check_crypto_marker(config.storage.lakehouse_root, lineage)
     transport: Transport = "kafka" if mode == "kafka" else "file"
 
     with track_step(

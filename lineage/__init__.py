@@ -2,7 +2,7 @@
 pipeline runs that produced it. See ``lineage/README.md`` and ADR 008."""
 
 from lineage.capture import SourceColumns, stamp_lineage
-from lineage.config import LineageConfig, LineageConfigError
+from lineage.config import LineageConfig, LineageConfigError, check_crypto_marker
 from lineage.edges import EdgeResult, build_all_edges, build_edges
 from lineage.events import (
     applied_statuses,
@@ -44,6 +44,7 @@ __all__ = [
     "build_all_edges",
     "build_edges",
     "build_gold_edges",
+    "check_crypto_marker",
     "check_gold_parity",
     "duckdb_connection",
     "events_from_quarantine",

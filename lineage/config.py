@@ -8,9 +8,13 @@ an audit table is worse than failing the run ("bad systems raise", ADR 004).
 
 from __future__ import annotations
 
+import json
 import os
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Literal
+
+from pipelines.common.crypto import KEY_HASH_BITS, load_crypto_config
 
 AggStrategy = Literal["full", "summary", "sampled"]
 
@@ -45,6 +49,12 @@ class LineageConfig:
     hash_keys: bool = True
     agg_strategy: AggStrategy = "summary"
     sample_n: int = 5
+    key_hash_algorithm: str = "sha256"
+
+    @property
+    def key_hash_bits(self) -> int:
+        """Digest size for ``sha2`` (from the central crypto policy)."""
+        return KEY_HASH_BITS[self.key_hash_algorithm]
 
     def __post_init__(self) -> None:
         if self.hash_keys and len(self.pepper) < MIN_PEPPER_LENGTH:
@@ -52,6 +62,11 @@ class LineageConfig:
                 f"hash_keys=True requires a pepper of at least {MIN_PEPPER_LENGTH} characters "
                 f"({ENV_PEPPER}); generate one with: python -c 'import secrets; "
                 f"print(secrets.token_urlsafe(32))'"
+            )
+        if self.key_hash_algorithm not in KEY_HASH_BITS:
+            raise LineageConfigError(
+                f"key_hash_algorithm must be one of {tuple(KEY_HASH_BITS)}, "
+                f"got {self.key_hash_algorithm!r}"
             )
         if self.agg_strategy not in AGG_STRATEGIES:
             raise LineageConfigError(
@@ -65,12 +80,45 @@ class LineageConfig:
         """Config from the environment, or ``None`` when lineage is off."""
         if os.environ.get(ENV_SWITCH, "off").lower() not in {"on", "1", "true"}:
             return None
-        pepper = os.environ.get(ENV_PEPPER, "")
+        policy = load_crypto_config()
+        pepper = os.environ.get(policy.pepper.name, "")
         if not pepper:
-            raise LineageConfigError(f"{ENV_SWITCH}=on requires {ENV_PEPPER} to be set")
+            raise LineageConfigError(f"{ENV_SWITCH}=on requires {policy.pepper.name} to be set")
         strategy = os.environ.get(ENV_STRATEGY, "summary")
         try:
             sample_n = int(os.environ.get(ENV_SAMPLE_N, "5"))
         except ValueError as exc:
             raise LineageConfigError(f"{ENV_SAMPLE_N} must be an integer") from exc
-        return cls(pepper=pepper, agg_strategy=strategy, sample_n=sample_n)  # type: ignore[arg-type]
+        return cls(
+            pepper=pepper,
+            agg_strategy=strategy,  # type: ignore[arg-type]
+            sample_n=sample_n,
+            key_hash_algorithm=policy.key_hash.algorithm,
+        )
+
+
+CRYPTO_MARKER = "_crypto.json"
+
+
+def check_crypto_marker(lakehouse_root: Path, cfg: LineageConfig) -> None:
+    """Refuse to mix key-hash algorithms within one lakehouse.
+
+    The first lineage run records the algorithm in ``lineage/_crypto.json``; later runs
+    must match. A silent change would hash one person's key two ways and break
+    reconciliation and deletion proof, so this is an error, not a warning ("bad systems
+    raise"). Plain-key mode (``hash_keys=False``) records nothing.
+    """
+    if not cfg.hash_keys:
+        return
+    marker = lakehouse_root / "lineage" / CRYPTO_MARKER
+    if marker.exists():
+        recorded = json.loads(marker.read_text()).get("key_hash_algorithm")
+        if recorded != cfg.key_hash_algorithm:
+            raise LineageConfigError(
+                f"lineage data was written with key_hash_algorithm={recorded!r} but config "
+                f"says {cfg.key_hash_algorithm!r}; changing it needs a re-key migration "
+                "(docs/crypto-agility.md)"
+            )
+        return
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text(json.dumps({"key_hash_algorithm": cfg.key_hash_algorithm}) + "\n")

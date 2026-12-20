@@ -29,7 +29,7 @@ def key_hash(key: Column, cfg: LineageConfig) -> Column:
         return key.cast("string")
     return F.when(
         key.isNotNull(),
-        F.sha2(F.concat_ws(":", F.lit(cfg.pepper), key.cast("string")), 256),
+        F.sha2(F.concat_ws(":", F.lit(cfg.pepper), key.cast("string")), cfg.key_hash_bits),
     )
 
 

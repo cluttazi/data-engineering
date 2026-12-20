@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+
 import pytest
 from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
@@ -64,3 +66,14 @@ def test_quarantine_ids_are_prefixed_and_stable(spark: SparkSession) -> None:
     df = spark.createDataFrame([("f1", "{bad"), ("f1", "{bad")], "ref string, raw string")
     ids = [r[0] for r in df.select(quarantine_event_id(F.col("ref"), F.col("raw"))).collect()]
     assert ids[0] == ids[1] and ids[0].startswith("q") and len(ids[0]) == 32
+
+
+def test_key_hash_matches_golden_sha256_and_algorithm_switch(spark: SparkSession) -> None:
+    """Pins today's hash: default policy must reproduce existing key_hash values bit for bit."""
+    key = "CUST-000001"
+    expected = hashlib.sha256(f"{CFG.pepper}:{key}".encode()).hexdigest()
+    df = spark.createDataFrame([(key,)], ["k"])
+    assert df.select(key_hash(F.col("k"), CFG)).first()[0] == expected  # type: ignore[index]
+    cfg512 = LineageConfig(pepper=CFG.pepper, key_hash_algorithm="sha512")
+    expected512 = hashlib.sha512(f"{CFG.pepper}:{key}".encode()).hexdigest()
+    assert df.select(key_hash(F.col("k"), cfg512)).first()[0] == expected512  # type: ignore[index]

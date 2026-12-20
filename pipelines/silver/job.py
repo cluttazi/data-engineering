@@ -18,6 +18,7 @@ from pyspark.sql import functions as F
 from lineage import (
     LineageConfig,
     applied_statuses,
+    check_crypto_marker,
     lineage_events_path,
     quarantined_statuses,
     refine_status,
@@ -128,6 +129,8 @@ def run_silver(
     run_id = current_run_id()
     contracts = load_contracts()
     lineage = LineageConfig.from_env()
+    if lineage is not None:
+        check_crypto_marker(config.storage.lakehouse_root, lineage)
     results: list[SilverEntityResult] = []
 
     for entity in config.entities:

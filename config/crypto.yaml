@@ -1,0 +1,19 @@
+# Central cryptographic policy. Pipelines read algorithms from here (via
+# pipelines/common/crypto.py) instead of hard-coding them, so a swap is a config
+# change plus the migration described in docs/crypto-agility.md.
+#
+# CAUTION: changing key_hash.algorithm changes every lineage key_hash and event
+# id. The lineage step refuses to run against data written with a different
+# algorithm; migrating existing data needs an explicit re-key (see the doc).
+version: 1
+
+key_hash:
+  # Hash used to pseudonymise business keys in lineage tables (keyed prefix with
+  # the pepper). Allowed: sha256 | sha384 | sha512. MD5/SHA-1 are rejected.
+  algorithm: sha256
+
+pepper:
+  # Where the secret comes from. Only `env` is implemented; `secret-scope` and
+  # `kms` are reserved names for platform integrations and are rejected today.
+  source: env
+  name: LINEAGE_PEPPER
