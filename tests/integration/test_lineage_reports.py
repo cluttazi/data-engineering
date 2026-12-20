@@ -1,8 +1,7 @@
 """Phase 6: trace back, entity history, reconciliation, deletion proof, purge.
 
-Gold comes from ``tests.gold_reference.aggregate_py`` (a tested port of the
-Scala job). The same SQL runs on Spark here and on DuckDB in the unit tests; one
-test checks the two engines agree on identical exported data.
+Gold comes from ``pipelines.gold.aggregates.aggregate``. The same SQL runs on Spark here
+and on DuckDB in the unit tests; one test checks the two engines agree on identical exported data.
 """
 
 from __future__ import annotations

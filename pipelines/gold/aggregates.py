@@ -1,10 +1,17 @@
-"""Line-by-line PySpark port of ``DailySubscriptionAggregates.aggregate`` (Scala).
+"""Gold aggregation: per-subscription daily order metrics with fraud-screening flags.
 
-TEST DOUBLE, not production code: gold is produced by the Scala job. This port
-exists so lineage can be developed and tested where sbt cannot run. Its
-fidelity is pinned by ``tests/unit/lineage/test_gold_reference.py``, which
-replays every case of ``DailySubscriptionAggregatesSpec.scala``. If the Scala
-logic changes, change this port in the same commit.
+Reads the silver layer (current SCD2 versions only), converts every order to JPY with the
+latest ``fx_rates`` batch feed, aggregates per subscription and order date, and derives three
+screening flags modeled on common order-fraud rules:
+
+* ``large_order_flag``: any single order at or above the manual-review threshold;
+* ``high_velocity_flag``: unusually many orders in one day;
+* ``split_order_flag``: repeated just-below-threshold orders in one day (a basket split to
+  dodge manual review).
+
+``aggregate`` is a pure transformation (unit-tested against in-memory frames). It was
+ported line by line from the former Scala job (ADR 009); ``tests/unit/gold`` replays every
+case of that job's spec.
 """
 
 from __future__ import annotations
@@ -20,7 +27,7 @@ BASE_CURRENCY = "JPY"
 REFUND_TYPES = ["refund"]
 
 
-def aggregate_py(
+def aggregate(
     subscriptions: DataFrame,
     customers: DataFrame,
     orders: DataFrame,

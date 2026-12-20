@@ -11,7 +11,7 @@ from pyspark.sql import functions as F
 from lineage.gold import GOLD_TABLE
 from pipelines.bronze.job import events_table_path
 from pipelines.common.config import LakehouseConfig
-from tests.gold_reference import aggregate_py
+from pipelines.gold.aggregates import aggregate
 
 TS = "2026-01-01T00:00:00.000+00:00"
 
@@ -133,7 +133,7 @@ def write_gold(spark: SparkSession, config: LakehouseConfig, run_id: str = "run-
     def silver(name: str) -> DataFrame:
         return spark.read.format("delta").load(str(root / "silver" / name))
 
-    gold = aggregate_py(
+    gold = aggregate(
         silver("subscriptions"),
         silver("customers"),
         silver("orders"),

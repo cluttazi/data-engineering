@@ -1,8 +1,7 @@
 """Phase 5: gold lineage (full | summary | sampled), parity guard, replay.
 
-Gold is produced by ``tests.gold_reference.aggregate_py``, a tested port of the
-Scala job (sbt cannot run in every environment); the same parity guard runs
-against the real Scala output in a real demo.
+Gold is produced by ``pipelines.gold.aggregates.aggregate``; the same parity guard
+runs against the real gold job output in the demo.
 """
 
 from __future__ import annotations
@@ -22,9 +21,9 @@ from lineage.edges import row_edges_path, state_path
 from lineage.gold import GOLD_TABLE
 from pipelines.bronze.job import run_bronze_stream
 from pipelines.common.config import LakehouseConfig
+from pipelines.gold.aggregates import aggregate
 from pipelines.silver.job import run_silver
 from tests.conftest import DEFAULT_ENTITIES, make_config
-from tests.gold_reference import aggregate_py
 from tests.lineage_helpers import drop, event, event_id, order_event, subscription_event
 
 pytestmark = [pytest.mark.spark, pytest.mark.integration]
@@ -100,7 +99,7 @@ def _silver(spark: SparkSession, config: LakehouseConfig, name: str) -> DataFram
 
 def _write_gold(spark: SparkSession, config: LakehouseConfig, run_id: str = "run-1") -> DataFrame:
     root = _root(config)
-    gold = aggregate_py(
+    gold = aggregate(
         _silver(spark, config, "subscriptions"),
         _silver(spark, config, "customers"),
         _silver(spark, config, "orders"),

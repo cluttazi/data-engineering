@@ -1,7 +1,7 @@
-"""The Python port of the gold aggregation must agree with the Scala spec.
+"""Gold aggregation behaviour.
 
-Each test mirrors a case of ``DailySubscriptionAggregatesSpec.scala`` with the
-same fixtures and assertions; if one fails, the port (or the Scala job) drifted.
+Each test is a case carried over from the former Scala spec
+(``DailySubscriptionAggregatesSpec.scala``, ADR 009) with the same fixtures and assertions.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from decimal import Decimal
 import pytest
 from pyspark.sql import DataFrame, Row, SparkSession
 
-from tests.gold_reference import HIGH_VELOCITY_COUNT, SPLIT_ORDER_LOW, aggregate_py
+from pipelines.gold.aggregates import HIGH_VELOCITY_COUNT, SPLIT_ORDER_LOW, aggregate
 
 pytestmark = pytest.mark.spark
 
@@ -78,7 +78,7 @@ def _fx(spark: SparkSession) -> DataFrame:
 
 
 def _run(spark: SparkSession, rows: list[tuple[object, ...]]) -> list[Row]:
-    return aggregate_py(
+    return aggregate(
         _subscriptions(spark), _customers(spark), _orders(spark, rows), _fx(spark), "run-test"
     ).collect()
 
