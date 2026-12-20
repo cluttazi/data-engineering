@@ -8,6 +8,11 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GOLD_DIR="$REPO_ROOT/pipelines/gold_scala"
 LAUNCH_JAR="$REPO_ROOT/.tools/sbt-launch.jar"
 SBT_VERSION="1.10.7"
+# SHA-256 of sbt-launch-$SBT_VERSION.jar. Maven Central publishes only .sha1/.md5
+# for this artifact, so this digest was computed locally from a jar whose SHA-1
+# matched Maven Central's published .sha1 (865c8889...). Update both together
+# when bumping SBT_VERSION; the launcher is executed, so fail closed on mismatch.
+SBT_LAUNCH_SHA256="3cca02818047327a83efde776103a1ef92f76f72c062badbbb062499a3270c07"
 
 cd "$GOLD_DIR"
 
@@ -20,6 +25,12 @@ if [ ! -f "$LAUNCH_JAR" ]; then
     echo "downloading sbt-launch $SBT_VERSION from Maven Central..." >&2
     curl -sSf -o "$LAUNCH_JAR" \
         "https://repo1.maven.org/maven2/org/scala-sbt/sbt-launch/$SBT_VERSION/sbt-launch-$SBT_VERSION.jar"
+fi
+
+if ! "$REPO_ROOT/scripts/verify_sha256.sh" "$LAUNCH_JAR" "$SBT_LAUNCH_SHA256"; then
+    echo "sbt launcher failed its checksum; removing $LAUNCH_JAR (re-run to download again)" >&2
+    rm -f "$LAUNCH_JAR"
+    exit 1
 fi
 
 exec java -Xmx1536m -jar "$LAUNCH_JAR" "$@"
