@@ -111,7 +111,7 @@ governance: ## Re-render governance artifacts and fail if they drifted from git
 dbt-fixtures: ## Hermetic dbt build over tiny committed-shape fixtures (no Spark)
 	rm -rf .dbt_fixtures
 	$(UV) run python scripts/make_dbt_fixtures.py --out .dbt_fixtures
-	LAKEHOUSE_EXPORTS=.dbt_fixtures/exports LAKEHOUSE_WAREHOUSE=.dbt_fixtures/warehouse.duckdb \
+	LAKEHOUSE_SALESFORCE=on LAKEHOUSE_EXPORTS=.dbt_fixtures/exports LAKEHOUSE_WAREHOUSE=.dbt_fixtures/warehouse.duckdb \
 		$(UV) run dbt build --project-dir transform/dbt_project --profiles-dir transform/dbt_project
 
 check: lint compat governance test dbt-fixtures ## All local quality gates (what CI would run)

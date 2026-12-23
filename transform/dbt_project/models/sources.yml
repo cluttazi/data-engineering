@@ -24,3 +24,11 @@ sources:
         description: Product catalog reference data.
       - name: fx_rates
         description: FX rates vs JPY (batch feed).
+      - name: sf_accounts
+        description: SCD2 Salesforce Accounts (opt-in source).
+      - name: sf_contacts
+        description: SCD2 Salesforce Contacts (opt-in source).
+      - name: sf_opportunities
+        description: SCD2 Salesforce Opportunities (opt-in source).
+      - name: sf_leads
+        description: SCD2 Salesforce Leads (opt-in source).

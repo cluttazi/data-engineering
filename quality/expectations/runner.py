@@ -16,6 +16,7 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
+from delta.tables import DeltaTable
 from pyspark.sql import DataFrame, SparkSession
 
 from observability.metrics.writer import RunMetric, current_run_id, write_metric
@@ -50,6 +51,17 @@ def run_suite(spark: SparkSession, config: LakehouseConfig, suite: Suite) -> Sui
         )
     finally:
         df.unpersist()
+
+
+def _is_runnable(spark: SparkSession, config: LakehouseConfig, suite: Suite) -> bool:
+    """Required suites always run (a missing table is a bad system and raises)."""
+    if not suite.optional:
+        return True
+    tables = [suite.table] + [
+        check.ref_table for check in suite.checks if hasattr(check, "ref_table")
+    ]
+    root = config.storage.lakehouse_root
+    return all(DeltaTable.isDeltaTable(spark, str(root / table)) for table in tables)
 
 
 def _write_json(config: LakehouseConfig, result: SuiteResult) -> Path:
@@ -103,6 +115,8 @@ def run_suites(
     run_id = current_run_id()
     results = []
     for suite in load_suites():
+        if not _is_runnable(spark, config, suite):
+            continue
         result = run_suite(spark, config, suite)
         _write_json(config, result)
         _record_metric(spark, config, run_id, result)

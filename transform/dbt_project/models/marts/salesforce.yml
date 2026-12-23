@@ -1,0 +1,15 @@
+version: 2
+
+models:
+  - name: mart_crm_links
+    description: >
+      Link status of Salesforce Accounts and Opportunities to commerce customers
+      and subscriptions. Built only with LAKEHOUSE_SALESFORCE=on.
+    columns:
+      - name: sf_id
+        data_tests: [unique, not_null]
+      - name: link_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [matched, orphan, unlinked]

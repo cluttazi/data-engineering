@@ -1,0 +1,23 @@
+table: silver/sf_contacts
+layer: silver
+optional: true
+filter: "is_current = true AND is_deleted = false"
+checks:
+  - type: not_null
+    column: sf_id
+  - type: unique
+    columns: [sf_id]
+  - type: not_null
+    column: last_name
+  - type: referential_integrity
+    column: account_id
+    ref_table: silver/sf_accounts
+    ref_column: sf_id
+    ref_filter: "is_current = true AND is_deleted = false"
+    severity: warn
+  - type: row_count_between
+    min_rows: 1
+  - type: freshness
+    column: last_modified_at
+    max_age_hours: 48
+    severity: warn

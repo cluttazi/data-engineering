@@ -7,6 +7,7 @@
 |---|---|---|---|---|
 | analysts | group | — | SELECT | — |
 | data-engineers | group | SELECT, MODIFY, CREATE_TABLE | SELECT, MODIFY, CREATE_TABLE | SELECT, MODIFY, CREATE_TABLE |
+| svc-crm-sync | service_principal | — | SELECT | SELECT |
 | svc-ingest | service_principal | SELECT, MODIFY, CREATE_TABLE | — | — |
 | svc-transform | service_principal | SELECT | SELECT, MODIFY, CREATE_TABLE | SELECT, MODIFY, CREATE_TABLE |
 

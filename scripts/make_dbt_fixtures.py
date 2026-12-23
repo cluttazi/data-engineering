@@ -251,10 +251,55 @@ def build_fixtures(out_root: Path) -> None:
     )
 
 
+def build_salesforce_fixtures(out_root: Path) -> None:
+    """One row per link outcome: matched, orphan and unlinked."""
+    stamps = {"created_at": TS, "last_modified_at": TS2}
+    scd = {"valid_from": TS2, "valid_to": None, "is_current": True, "is_deleted": False}
+    accounts = [("001A", "CUST-1"), ("001B", "CUST-9999999"), ("001C", None)]
+    _write(
+        out_root,
+        "sf_accounts",
+        [
+            {
+                "sf_id": sf_id,
+                "account_type": "customer",
+                "industry": "Retail",
+                "customer_id": customer_id,
+                **stamps,
+                **scd,
+            }
+            for sf_id, customer_id in accounts
+        ],
+    )
+    _write(out_root, "sf_contacts", [{"sf_id": "003A", "account_id": "001A", **stamps, **scd}])
+    _write(
+        out_root,
+        "sf_opportunities",
+        [
+            {
+                "sf_id": "006A",
+                "account_id": "001A",
+                "stage_name": "Closed Won",
+                "amount": Decimal("10.00"),
+                "close_date": TS.date(),
+                "subscription_id": "SUB-1",
+                **stamps,
+                **scd,
+            }
+        ],
+    )
+    _write(
+        out_root,
+        "sf_leads",
+        [{"sf_id": "00QA", "status": "Open", "lead_source": "Web", **stamps, **scd}],
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
+    build_salesforce_fixtures(Path(args.out))
     build_fixtures(args.out)
     print(f"dbt fixtures written under {args.out}/exports/silver")
     return 0

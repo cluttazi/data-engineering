@@ -99,6 +99,9 @@ class Suite(BaseModel):
     table: str
     layer: Literal["bronze", "silver", "gold"]
     filter: str | None = None
+    # Suites for opt-in sources (Salesforce) are skipped, not failed, when the
+    # tables they read have never been written.
+    optional: bool = False
     checks: list[Check] = Field(min_length=1)
 
 

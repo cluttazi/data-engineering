@@ -15,7 +15,7 @@ locals {
   # schema layout per catalog: commerce domain + operational schemas
   schemas = {
     bronze = ["commerce", "quarantine", "ops"]
-    silver = ["commerce", "quarantine"]
+    silver = ["commerce", "salesforce", "quarantine"]
     gold   = ["commerce", "observability"]
   }
 }

@@ -22,6 +22,9 @@ principals:
   - name: svc-transform
     kind: service_principal
     description: Runs silver historization and gold aggregation.
+  - name: svc-crm-sync
+    kind: service_principal
+    description: Reads gold metrics and CRM links to write back to Salesforce.
 
 grants:
   - securable: catalog/bronze
@@ -48,3 +51,9 @@ grants:
   - securable: catalog/gold
     principal: svc-transform
     privileges: [USE_CATALOG, USE_SCHEMA, SELECT, MODIFY, CREATE_TABLE]
+  - securable: catalog/silver
+    principal: svc-crm-sync
+    privileges: [USE_CATALOG, USE_SCHEMA, SELECT]
+  - securable: catalog/gold
+    principal: svc-crm-sync
+    privileges: [USE_CATALOG, USE_SCHEMA, SELECT]

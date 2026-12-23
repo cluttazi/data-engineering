@@ -13,6 +13,7 @@ from __future__ import annotations
 import shutil
 import sys
 
+from delta.tables import DeltaTable
 from pyspark.sql import SparkSession
 
 from observability.metrics.writer import current_run_id, track_step
@@ -36,6 +37,11 @@ def run_export(
         entity.name: str(config.storage.lakehouse_root / "silver" / entity.name)
         for entity in config.entities
     }
+    # Opt-in source: export its tables only once they exist.
+    for sf_entity in config.salesforce.entities if config.salesforce else []:
+        path = str(config.storage.lakehouse_root / "silver" / sf_entity.name)
+        if DeltaTable.isDeltaTable(spark, path):
+            sources[sf_entity.name] = path
     for dataset in BATCH_DATASETS:
         sources[dataset] = str(config.storage.lakehouse_root / "bronze" / "batch" / dataset)
 
