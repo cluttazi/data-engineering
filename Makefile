@@ -12,7 +12,7 @@ SEED ?= 42
 CORRUPT_PCT ?= 2
 SF_EVENTS ?= 600
 
-.PHONY: help sync up down cdc salesforce-cdc salesforce-bronze salesforce-silver batch bronze copy-into silver lineage lineage-gold lineage-report lineage-proof bench-lineage export gold dbt dbt-fixtures dq rag agent report dashboard demo test test-fast lint fmt compat governance crypto-doctor check clean
+.PHONY: help sync up down cdc salesforce-cdc salesforce-bronze salesforce-silver salesforce-writeback batch bronze copy-into silver lineage lineage-gold lineage-report lineage-proof bench-lineage export gold dbt dbt-fixtures dq rag agent report dashboard demo test test-fast lint fmt compat governance crypto-doctor check clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -34,6 +34,9 @@ salesforce-bronze: ## Salesforce CDC lines -> bronze (needs `make salesforce-cdc
 
 salesforce-silver: ## Rebuild Salesforce records, enforce contracts, SCD2 into silver
 	$(UV) run python -m pipelines.silver.salesforce
+
+salesforce-writeback: ## Gold -> Salesforce upserts, written locally (needs silver + gold)
+	$(UV) run python -m pipelines.reverse_etl.salesforce
 
 cdc: ## Generate Debezium-style CDC events (file sink by default)
 	$(UV) run python -m ingestion.cdc_simulator --events $(EVENTS) --seed $(SEED) --corrupt-pct $(CORRUPT_PCT)

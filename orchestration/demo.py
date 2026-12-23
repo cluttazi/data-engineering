@@ -108,6 +108,12 @@ def build_steps(events: int, seed: int, corrupt_pct: str) -> list[Step]:
         Step("silver_export", [*python, "pipelines.silver.export_for_dbt"]),
         Step("gold", [*python, "pipelines.gold.job"], timeout_s=1200),
         *lineage_gold_steps,
+        # Local sink only: the demo never passes --live.
+        *(
+            [Step("salesforce_writeback", [*python, "pipelines.reverse_etl.salesforce"])]
+            if sf_on
+            else []
+        ),
         *lineage_report_steps,
         Step(
             "dbt_build",
