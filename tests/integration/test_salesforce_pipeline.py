@@ -13,7 +13,9 @@ from pyspark.sql import functions as F
 
 from ingestion.salesforce_simulator.simulator import SimulationConfig, run_simulation
 from lineage import lineage_events_path
-from lineage.config import ENV_PEPPER, ENV_SWITCH
+from lineage.config import ENV_PEPPER, ENV_SWITCH, LineageConfig
+from lineage.edges import build_all_edges
+from lineage.reports import LineageReports, purge_key
 from pipelines.bronze.job import BronzeCounts, events_table_path, quarantine_table_path
 from pipelines.bronze.salesforce import run_salesforce_bronze
 from pipelines.common.config import LakehouseConfig
@@ -25,6 +27,7 @@ from tests.salesforce_helpers import account_full, account_id, drop, sf_event, w
 pytestmark = [pytest.mark.spark, pytest.mark.integration]
 
 A1, A2, A3, A4 = (account_id(n) for n in (1, 2, 3, 4))
+PEPPER = "integration-pepper-0123456789-abcdefghijk"
 
 
 def _first_run(
@@ -32,7 +35,7 @@ def _first_run(
 ) -> tuple[LakehouseConfig, list[str], BronzeCounts]:
     """Lineage on; one landing file through bronze and silver."""
     monkeypatch.setenv(ENV_SWITCH, "on")
-    monkeypatch.setenv(ENV_PEPPER, "integration-pepper-0123456789-abcdefghijk")
+    monkeypatch.setenv(ENV_PEPPER, PEPPER)
     config = with_salesforce(make_config(root), root)
 
     # A1: create, partial update (Industry only), update that nulls Phone, delete,
@@ -197,3 +200,34 @@ def test_seeded_simulation_rebuilds_ground_truth(
                 else:
                     assert got == want, (row["sf_id"], wire)
     assert current_ids == set(truth_live)
+
+
+def test_lineage_reports_and_purge_cover_salesforce_keys(
+    spark: SparkSession, tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config, _, _ = _first_run(spark, tmp_path_factory.mktemp("sf-reports"), monkeypatch)
+    lineage = LineageConfig(pepper=PEPPER)
+    names = [e.name for e in config.silver_entities()]
+    build_all_edges(spark, names, config.storage.lakehouse_root, "run-1")
+    reports = LineageReports(spark, config, lineage)
+    reports.install()
+
+    assert reports.reconciliation().filter("severity = 'error'").count() == 0
+    kinds = {r["kind"] for r in reports.entity_history(A1).collect()}
+    assert {"event", "silver_version"} <= kinds
+    version = (
+        reports.relations()["silver_versions"]
+        .filter("target_table = 'silver/sf_accounts' AND is_current")
+        .first()
+    )
+    assert version is not None
+    trace = reports.trace_back("silver/sf_accounts", version["target_row_id"]).collect()
+    assert {r["edge_role"] for r in trace} == {"created_by"}
+    (before,) = reports.deletion_proof(A1).collect()
+    assert before["verdict"] == "active" and before["silver_versions"] == 4
+
+    gone = purge_key(spark, config, lineage, "sf_accounts", A1, "run-2", 0)
+    assert (gone.rows_deleted, gone.purges_recorded) == (4, 4)
+    reports.install()
+    (after,) = reports.deletion_proof(A1).collect()
+    assert after["verdict"] == "purged" and after["silver_versions"] == 0

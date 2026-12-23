@@ -22,10 +22,13 @@ Read AGENTS.md first if you are an agent that will change code: it has the comma
 - [007 ANSI mode on](docs/adr/007-ansi-mode-on.md)
 - [008 Row-level lineage](docs/adr/008-row-level-lineage.md): event ids, row tracking + CDF, hashed keys
 - [009 Python gold job](docs/adr/009-python-gold-job.md): why the Scala gold module was replaced by PySpark
+- [010 Salesforce integration](docs/adr/010-salesforce-integration.md): CDC ingest with record reconstruction, guarded write-back
 
 ## Modules
 
 - [CDC simulator](ingestion/cdc_simulator/README.md): seeded, deterministic Debezium envelopes
+- [Salesforce CDC simulator](ingestion/salesforce_simulator/README.md): partial updates, gaps, late and duplicate events
+- [Salesforce write-back](pipelines/reverse_etl/README.md): local sink by default, guarded live mode
 - [Batch landing](ingestion/batch_landing/README.md): CSV/JSON/Parquet reference drops
 - [Gold](pipelines/gold/README.md): daily subscription metrics with fraud-screening flags
 - [dbt project](transform/dbt_project/README.md): staging and PII-minimized marts

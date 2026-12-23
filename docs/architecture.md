@@ -105,6 +105,24 @@ flowchart LR
    to those events. Audit reports run as SQL on Spark or DuckDB; keys are
    stored only as pepper-hashed values. See `lineage/README.md`.
 
+## Second source: Salesforce (opt-in)
+
+With `LAKEHOUSE_SALESFORCE=on`, CRM change events take their own bronze and
+silver path (full records rebuilt from partial updates), join commerce in a dbt
+link mart, and receive gold results back
+([ADR 010](adr/010-salesforce-integration.md)).
+
+```mermaid
+flowchart LR
+    CRM["Salesforce CDC<br/>(seeded simulator)"] --> BR["bronze<br/>quarantine: gap, corrupt,<br/>wrong entity"]
+    BR --> SV["silver sf_*<br/>rebuild partial updates<br/>contracts + SCD2"]
+    SV --> MART["mart_crm_links<br/>matched / orphan / unlinked"]
+    GOLD["gold metrics"] --> WB["write-back planner<br/>allow-list + ledger"]
+    SV --> WB
+    WB --> LOCAL["local sink (default)"]
+    WB -. "--live --yes" .-> ORG["Salesforce org<br/>(UNVERIFIED)"]
+```
+
 ## Production mapping
 
 | Local | Production (Terraform-provisioned) |

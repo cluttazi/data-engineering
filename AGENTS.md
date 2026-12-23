@@ -30,14 +30,14 @@ cloud credentials, no network after the first run.
 
 | Command | Purpose | Typical time |
 |---|---|---|
-| `make test-fast` | Tests that need no JVM (118 tests) | ~15 s |
-| `make test` | All pytest, incl. Spark integration (187 tests) | ~15 min |
+| `make test-fast` | Tests that need no JVM (133 tests) | ~15 s |
+| `make test` | All pytest, incl. Spark integration (203 tests) | ~25 min |
 | `make lint` | `ruff check` + `ruff format --check` + `mypy` (strict) | ~20 s |
 | `make compat` | Contract version compatibility check | ~1 s |
 | `make governance` | Re-render governance artifacts; fails if they drift from git | ~1 s |
 | `make dbt-fixtures` | Hermetic dbt build over tiny fixtures (no Spark) | ~10 s |
 | `make check` | **All gates above**: run before declaring work done | ~3–5 min |
-| `make demo` | Full end-to-end pipeline run with summary; `LAKEHOUSE_SALESFORCE=on` adds the Salesforce simulate/bronze/silver steps | ~3 min |
+| `make demo` | Full end-to-end pipeline run with summary; `LAKEHOUSE_SALESFORCE=on` adds the Salesforce simulate/bronze/silver/write-back steps | ~3 min |
 | `make lineage` / `lineage-gold` / `lineage-report` | Row-level lineage steps (need `LAKEHOUSE_LINEAGE=on`, `LINEAGE_PEPPER`); the demo runs them when on | ~10-40 s each |
 | `make crypto-doctor` | Offline report of which TLS stacks can negotiate hybrid PQC (ML-KEM); informational | ~2 s |
 | `make bench-lineage` | Lineage overhead benchmark (off vs on); rewrites `docs/benchmarks/lineage-overhead.md` | 30+ min |
@@ -58,6 +58,7 @@ Actions or other hosted CI.
 | `ingestion/batch_landing/` | Generators for `stores` (CSV), `products` (JSON), `fx_rates` (Parquet) | Python |
 | `pipelines/bronze/` | `job.py` CDC streaming + quarantine; `copy_into.py` batch file ledger; `sources.py` file/Kafka transport | Python |
 | `pipelines/bronze/salesforce.py`, `pipelines/silver/salesforce.py` | Opt-in Salesforce CDC: bronze (replayId, gap/entity quarantine) and silver (rebuild full records from partial updates, then the shared contract/SCD2 path); `make salesforce-bronze` / `salesforce-silver` | Python |
+| `pipelines/reverse_etl/` | Gold -> Salesforce write-back: local sink by default, live only with `--live --yes`; `make salesforce-writeback` | Python |
 | `pipelines/silver/` | `enforcement.py` contract checks, `scd2.py` MERGE logic, `job.py`, `export_for_dbt.py` | Python |
 | `pipelines/gold/` | `aggregates.py` (pure `aggregate`), `job.py` (read silver + FX, overwrite gold, record metrics) | Python |
 | `quality/contracts/definitions/` | **Source of truth** for every entity schema (`<entity>.v<N>.yaml`) | YAML |
@@ -74,7 +75,7 @@ Actions or other hosted CI.
 | `scripts/` | `make_dbt_fixtures.py`, `bench_lineage.py`, `crypto_doctor.py` | Python |
 | `platform/` | Optional docker compose (Kafka path) and Terraform (Databricks on AWS); never needed locally | YAML/HCL/SQL |
 | `tests/unit/<module>/`, `tests/integration/` | pytest suites | Python |
-| `docs/architecture.md`, `docs/adr/` | Architecture narrative and 9 ADRs | Markdown |
+| `docs/architecture.md`, `docs/adr/` | Architecture narrative and 10 ADRs | Markdown |
 | `data/` | **Generated output only**; disposable, git-ignored | — |
 
 Modules communicate through data (Delta tables, Parquet exports, JSON
@@ -123,7 +124,8 @@ DQ suites pass with 0 warnings.
    checkpoints, file ledger).
 8. **No real data.** Everything is Faker-generated; never add real personal
    or company data.
-9. **No hosted CI**, and never publish repo content to online services.
+9. **No hosted CI**, and never publish repo content to online services. The one exception is
+   the explicit `--live --yes` Salesforce write-back (ADR 010); demo and tests never use it.
 10. **Lineage schemas and keys.** `lineage/` tables and `_lin_*` columns change together
     with `lineage/schemas.py` (and the SQL in `lineage/sql/`); never write a raw business
     key to anything under `lineage/` or its exports, only the pepper-hashed `key_hash`.
@@ -181,4 +183,4 @@ function), update `tests/unit/gold/test_aggregates.py`, then `make gold`.
   SparkSession is marked `@pytest.mark.spark` (or module-level
   `pytestmark`); cross-layer flows in `tests/integration/`.
 - Module READMEs explain *why*; significant design trade-offs get an ADR in
-  `docs/adr/` (next number: 010).
+  `docs/adr/` (next number: 011).
