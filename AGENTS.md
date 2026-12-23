@@ -30,14 +30,14 @@ cloud credentials, no network after the first run.
 
 | Command | Purpose | Typical time |
 |---|---|---|
-| `make test-fast` | Tests that need no JVM (116 tests) | ~15 s |
-| `make test` | All pytest, incl. Spark integration (176 tests) | ~15 min |
+| `make test-fast` | Tests that need no JVM (118 tests) | ~15 s |
+| `make test` | All pytest, incl. Spark integration (187 tests) | ~15 min |
 | `make lint` | `ruff check` + `ruff format --check` + `mypy` (strict) | ~20 s |
 | `make compat` | Contract version compatibility check | ~1 s |
 | `make governance` | Re-render governance artifacts; fails if they drift from git | ~1 s |
 | `make dbt-fixtures` | Hermetic dbt build over tiny fixtures (no Spark) | ~10 s |
 | `make check` | **All gates above**: run before declaring work done | ~3–5 min |
-| `make demo` | Full end-to-end pipeline run with summary | ~3 min |
+| `make demo` | Full end-to-end pipeline run with summary; `LAKEHOUSE_SALESFORCE=on` adds the Salesforce simulate/bronze/silver steps | ~3 min |
 | `make lineage` / `lineage-gold` / `lineage-report` | Row-level lineage steps (need `LAKEHOUSE_LINEAGE=on`, `LINEAGE_PEPPER`); the demo runs them when on | ~10-40 s each |
 | `make crypto-doctor` | Offline report of which TLS stacks can negotiate hybrid PQC (ML-KEM); informational | ~2 s |
 | `make bench-lineage` | Lineage overhead benchmark (off vs on); rewrites `docs/benchmarks/lineage-overhead.md` | 30+ min |
@@ -57,6 +57,7 @@ Actions or other hosted CI.
 | `ingestion/salesforce_simulator/` | Seeded Salesforce CDC simulator (partial updates, GAP/duplicate/late events); `make salesforce-cdc`; opt-in second source, see its README | Python |
 | `ingestion/batch_landing/` | Generators for `stores` (CSV), `products` (JSON), `fx_rates` (Parquet) | Python |
 | `pipelines/bronze/` | `job.py` CDC streaming + quarantine; `copy_into.py` batch file ledger; `sources.py` file/Kafka transport | Python |
+| `pipelines/bronze/salesforce.py`, `pipelines/silver/salesforce.py` | Opt-in Salesforce CDC: bronze (replayId, gap/entity quarantine) and silver (rebuild full records from partial updates, then the shared contract/SCD2 path); `make salesforce-bronze` / `salesforce-silver` | Python |
 | `pipelines/silver/` | `enforcement.py` contract checks, `scd2.py` MERGE logic, `job.py`, `export_for_dbt.py` | Python |
 | `pipelines/gold/` | `aggregates.py` (pure `aggregate`), `job.py` (read silver + FX, overwrite gold, record metrics) | Python |
 | `quality/contracts/definitions/` | **Source of truth** for every entity schema (`<entity>.v<N>.yaml`) | YAML |

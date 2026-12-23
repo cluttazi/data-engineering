@@ -53,7 +53,7 @@ def silver_quarantine_path(config: LakehouseConfig) -> str:
 _QUARANTINE_KEY = ("entity", "contract_version", "raw_line")
 
 
-def _record_quarantine(spark: SparkSession, rows: DataFrame, target_path: str) -> None:
+def record_quarantine(spark: SparkSession, rows: DataFrame, target_path: str) -> None:
     """Insert-if-absent into silver/quarantine.
 
     Silver recomputes from the full bronze history every run, so violations
@@ -99,7 +99,7 @@ def _process_entity(
 
     quarantined = result.quarantined.count()
     if quarantined:
-        _record_quarantine(spark, result.quarantined, silver_quarantine_path(config))
+        record_quarantine(spark, result.quarantined, silver_quarantine_path(config))
 
     if lineage is not None:
         events_path = lineage_events_path(config.storage.lakehouse_root)

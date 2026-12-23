@@ -24,6 +24,33 @@ API over gRPC) would replace the landing directory behind the same bronze reader
 | Late arrival | An event lands after newer ones; order by `replayId`, not file order. |
 | Corrupt lines | Exercise the bronze quarantine. |
 
+## Downstream (opt-in: `LAKEHOUSE_SALESFORCE=on make demo`)
+
+```
+make salesforce-cdc && make salesforce-bronze && make salesforce-silver
+```
+
+- **Bronze** (`pipelines/bronze/salesforce.py`): one raw row per (event, record).
+  Quarantine reasons: `corrupt_envelope`, `missing_header`, `gap_event`,
+  `unknown_change_type`, `missing_record_id`, `unknown_entity`, `entity_mismatch`.
+  `UNDELETE` is stored as op `c`; `replayId` plays the role of the Debezium `lsn`.
+- **Silver** (`pipelines/silver/salesforce.py`): a field's value is the latest event
+  that set it (non-null value, `nulledFields`, or a full CREATE/UNDELETE image), in
+  `(commitTimestamp, replayId)` order. The rebuilt, contract-typed record then goes
+  through the same `enforce_contract` / `build_version_rows` / `merge_scd2` as
+  commerce. A record whose CREATE never arrived is quarantined by the contract
+  (`null_violation`), never half-written.
+- **Same-millisecond events:** SCD2 versions are keyed on `(key, valid_from)` at
+  millisecond resolution, so two events for one record in one millisecond share a
+  version; the higher `replayId` wins (its image includes the other's changes) and
+  the other is recorded in lineage as `silver:superseded_same_commit_ms`.
+- **Late events** change the content of later versions (partial updates), so this
+  path calls `merge_scd2(..., refresh_content=True)`; rows that did not change are
+  not rewritten, so reruns stay no-ops.
+- **Not handled:** `GAP_UPDATE` means the diff was lost and the record must be
+  re-fetched from Salesforce (REST); the event is quarantined as `gap_event` and the
+  record keeps its last reconstructed state until a refetch exists.
+
 ## Wire shape and mapping
 
 ```json

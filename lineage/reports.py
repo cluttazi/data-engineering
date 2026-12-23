@@ -150,7 +150,7 @@ class LineageReports:
         self.config = config
         self.lineage = lineage
         self.root = config.storage.lakehouse_root
-        self.entities = [e.name for e in config.entities]
+        self.entities = [e.name for e in config.silver_entities()]
 
     # -- relations and views ------------------------------------------------
     def relations(self) -> dict[str, DataFrame]:
@@ -276,7 +276,7 @@ class PurgeResult:
 
 
 def _entity(config: LakehouseConfig, name: str) -> EntityConfig:
-    for e in config.entities:
+    for e in config.silver_entities():
         if e.name == name:
             return e
     raise KeyError(f"unknown entity {name!r}")

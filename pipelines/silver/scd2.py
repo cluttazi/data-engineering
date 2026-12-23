@@ -92,13 +92,24 @@ def build_version_rows(events: DataFrame, contract: Contract) -> DataFrame:
 
 
 def merge_scd2(
-    spark: SparkSession, version_rows: DataFrame, target_path: str, contract: Contract
+    spark: SparkSession,
+    version_rows: DataFrame,
+    target_path: str,
+    contract: Contract,
+    *,
+    refresh_content: bool = False,
 ) -> int:
     """MERGE computed version rows into the silver SCD2 table; returns row count.
 
     Match on ``(business_key, valid_from)`` — a version identity, not a row
     identity — so re-merging refreshed chains updates closure columns in
     place and never duplicates versions.
+
+    ``refresh_content`` is for sources whose versions are *rebuilt* from partial
+    events (Salesforce): a late event can change the content of later versions,
+    so matched rows are rewritten when any column differs. Commerce versions are
+    full images and never need it. Rows that did not change are left untouched,
+    so reruns stay no-ops (no new Delta versions, no CDF churn).
     """
     n_versions = version_rows.count()
     lineage_on = "_lin_event_id" in version_rows.columns
@@ -115,16 +126,16 @@ def merge_scd2(
         # A late event can change which event closes an existing version.
         refreshed["_lin_closed_by_event_id"] = "s._lin_closed_by_event_id"
     target = DeltaTable.forPath(spark, target_path)
-    (
-        target.alias("t")
-        .merge(
-            version_rows.alias("s"),
-            "t.business_key = s.business_key AND t.valid_from = s.valid_from",
-        )
-        .whenMatchedUpdate(set=refreshed)
-        .whenNotMatchedInsertAll()
-        .execute()
+    merge = target.alias("t").merge(
+        version_rows.alias("s"),
+        "t.business_key = s.business_key AND t.valid_from = s.valid_from",
     )
+    if refresh_content:
+        changed = " OR ".join(f"NOT (t.`{c}` <=> s.`{c}`)" for c in version_rows.columns)
+        merge = merge.whenMatchedUpdateAll(condition=changed)
+    else:
+        merge = merge.whenMatchedUpdate(set=refreshed)
+    merge.whenNotMatchedInsertAll().execute()
     return n_versions
 
 

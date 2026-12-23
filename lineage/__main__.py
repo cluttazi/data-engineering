@@ -47,7 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     ) as metric:
         results = build_all_edges(
             spark,
-            [e.name for e in config.entities],
+            [e.name for e in config.silver_entities()],
             config.storage.lakehouse_root,
             run_id,
         )

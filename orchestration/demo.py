@@ -61,6 +61,30 @@ def build_steps(events: int, seed: int, corrupt_pct: str) -> list[Step]:
     lineage_report_steps = (
         [Step("lineage_report", [*python, "lineage", "report"])] if lineage_on else []
     )
+    # Salesforce is a second, opt-in source (LAKEHOUSE_SALESFORCE=on): simulate,
+    # bronze, silver. Off by default so the commerce numbers stay the contract.
+    sf_on = os.environ.get("LAKEHOUSE_SALESFORCE", "off").lower() in {"on", "1", "true"}
+    salesforce_steps = (
+        [
+            Step(
+                "salesforce_simulate",
+                [
+                    *python,
+                    "ingestion.salesforce_simulator",
+                    "--events",
+                    os.environ.get("SF_EVENTS", "600"),
+                    "--seed",
+                    str(seed),
+                    "--corrupt-pct",
+                    corrupt_pct,
+                ],
+            ),
+            Step("salesforce_bronze", [*python, "pipelines.bronze.salesforce"]),
+            Step("salesforce_silver", [*python, "pipelines.silver.salesforce"]),
+        ]
+        if sf_on
+        else []
+    )
     return [
         Step(
             "cdc_simulate",
@@ -79,6 +103,7 @@ def build_steps(events: int, seed: int, corrupt_pct: str) -> list[Step]:
         Step("bronze_stream", [*python, "pipelines.bronze.job"]),
         Step("bronze_copy_into", [*python, "pipelines.bronze.copy_into"]),
         Step("silver_historize", [*python, "pipelines.silver.job"]),
+        *salesforce_steps,
         *lineage_steps,
         Step("silver_export", [*python, "pipelines.silver.export_for_dbt"]),
         Step("gold", [*python, "pipelines.gold.job"], timeout_s=1200),

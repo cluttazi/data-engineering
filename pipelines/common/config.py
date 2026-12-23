@@ -84,6 +84,10 @@ class LakehouseConfig(BaseModel):
     spark: SparkConfig = SparkConfig()
     salesforce: SalesforceConfig | None = None
 
+    def silver_entities(self) -> list[EntityConfig]:
+        """Every silver table across source systems: commerce, then Salesforce."""
+        return [*self.entities, *(self.salesforce.entities if self.salesforce else [])]
+
     def entity(self, name: str) -> EntityConfig:
         for entity in self.entities:
             if entity.name == name:
