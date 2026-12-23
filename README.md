@@ -11,6 +11,25 @@ data flowing through it, but the machinery is domain-agnostic: entities are
 declared in config and YAML contracts, not hard-coded
 ([swap in your own](#adapting-to-your-own-domain)).
 
+## Highlights
+
+| Problem | What is here | How you can check it |
+|---|---|---|
+| Dirty CDC data | Bronze quarantine with named reasons; silver enforces versioned YAML contracts | `make demo`: 2,000 events in, 42 quarantined, 1,958 kept, every time |
+| History that survives late, duplicate and deleted rows | SCD2 via Delta `MERGE INTO`, safe to re-run | `tests/integration/test_bronze_silver.py` |
+| A second system that sends only changed fields | [Salesforce CDC](ingestion/salesforce_simulator/README.md): full records rebuilt from partial updates; same-millisecond and late events handled | `tests/integration/test_salesforce_pipeline.py`, including a seeded run compared with the simulator's ground truth |
+| Writing back without leaking or clobbering | [Guarded reverse ETL](pipelines/reverse_etl/README.md): field allow-list, existing records only, ledger, live mode behind two flags | `tests/unit/reverse_etl/` |
+| "Which events produced this number?" | [Row-level lineage](lineage/README.md) with audit reports and key purge | `LAKEHOUSE_LINEAGE=on`; overhead [measured](docs/benchmarks/lineage-overhead.md): +113% runtime and +301% storage, missing the <10% / <20% targets |
+| Replacing a component without changing results | Scala gold job rewritten in PySpark, outputs compared row by row | [ADR 009](docs/adr/009-python-gold-job.md) |
+| Cryptography and post-quantum readiness | [Inventory](docs/crypto-inventory.md), [crypto agility](docs/crypto-agility.md), secret-scan test | `make crypto-doctor` |
+| Governance as code | PII tags and access matrix generated from contracts and grants | `make governance` fails on drift |
+
+**Scope, plainly:** this is a reference project that runs on one machine with
+synthetic data. It has not been deployed to Databricks or run against a real
+Salesforce org; those parts are marked UNVERIFIED where they appear. Design
+trade-offs, including the ones that did not work out, are in the
+[ADRs](docs/adr).
+
 > **Using an AI coding agent?** Point it at [`AGENTS.md`](AGENTS.md): the
 > commands, repository map, data model, invariants and change recipes, kept
 > in sync with the code. [`llms.txt`](llms.txt) is an index of the docs for
@@ -96,7 +115,22 @@ flowchart LR
 
 Full narrative and the local → production mapping are in
 [`docs/architecture.md`](docs/architecture.md); design trade-offs are in
-[`docs/adr/`](docs/adr) (9 ADRs).
+[`docs/adr/`](docs/adr) (10 ADRs).
+
+### Add the Salesforce source and write-back
+
+```bash
+LAKEHOUSE_SALESFORCE=on make demo    # adds CRM ingest, link mart and local-sink write-back
+make salesforce-writeback            # run again: nothing changed, so nothing is "sent"
+```
+
+```mermaid
+flowchart LR
+    CRM["Salesforce CDC<br/>(seeded simulator)"] --> BR["bronze + quarantine"] --> SV["silver sf_*<br/>rebuilt records, SCD2"]
+    SV --> MART["mart_crm_links"]
+    GOLD["gold metrics"] --> WB["write-back<br/>allow-list + ledger"]
+    SV --> WB --> OUT["data/outbound/<br/>(live only with --live --yes)"]
+```
 
 ## The sample domain
 
@@ -113,19 +147,20 @@ seed, byte-identical output):
 | `products` | batch JSON | — | product catalog |
 | `fx_rates` | batch Parquet | — | used to normalize order amounts to JPY |
 
-dbt marts: `dim_customers`, `fct_orders`, `mart_returns_funnel`.
+dbt marts: `dim_customers`, `fct_orders`, `mart_returns_funnel` (plus `mart_crm_links` with
+Salesforce on).
 
 ## Languages
 
-Share of the hand-written code, by non-blank lines (10,051 lines total;
+Share of the hand-written code, by non-blank lines (12,196 lines total;
 `uv.lock`, YAML config/contracts and Markdown docs excluded):
 
 | Language | Lines | Share | Used for |
 |---|---:|---:|---|
-| Python | 9,278 | 92.3% | Ingestion, bronze/silver/gold Spark pipelines (PySpark), contracts, DQ framework, governance rendering, row-level lineage, observability, RAG + incident agent, orchestration, tests |
-| SQL | 391 | 3.9% | dbt staging and mart models (DuckDB), the Postgres source schema and the lineage report views |
-| HCL (Terraform) | 299 | 3.0% | Optional Databricks + Unity Catalog deployment on AWS (`platform/terraform`) |
-| Makefile | 83 | 0.8% | Task runner: demo, individual stages, quality gates |
+| Python | 11,329 | 92.9% | Ingestion, bronze/silver/gold Spark pipelines (PySpark), contracts, DQ framework, governance rendering, row-level lineage, observability, RAG + incident agent, orchestration, tests |
+| SQL | 476 | 3.9% | dbt staging and mart models (DuckDB), the Postgres source schema and the lineage report views |
+| HCL (Terraform) | 299 | 2.5% | Optional Databricks + Unity Catalog deployment on AWS (`platform/terraform`) |
+| Makefile | 92 | 0.8% | Task runner: demo, individual stages, quality gates |
 
 Declarative YAML (pipeline config, data contracts, DQ suites, grants, dbt
 schemas) adds about 700 more lines, and the Markdown docs about 1,800.
@@ -219,8 +254,8 @@ or new required fields. The `pipeline-scaffolder` Claude Code skill in
 
 ```
 config/         lakehouse.yaml: storage paths, entities, Spark settings
-ingestion/      CDC simulator (Debezium envelopes) + batch landing generator
-pipelines/      bronze (streaming + COPY INTO) · silver (contracts, SCD2) · gold (PySpark)
+ingestion/      CDC simulators (Debezium, Salesforce) + batch landing generator
+pipelines/      bronze (streaming + COPY INTO) · silver (contracts, SCD2) · gold (PySpark) · reverse_etl
 transform/      dbt project on DuckDB over exported silver snapshots
 quality/        versioned data contracts + DQ framework and suites
 governance/     Unity Catalog grants-as-code, generated PII tags, compliance mapping

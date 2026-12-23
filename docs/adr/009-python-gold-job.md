@@ -38,9 +38,9 @@ checksum helper were deleted.
   full green demo (with and without lineage) was run when this landed.
 - Given up: compile-time typed Datasets and the demonstration of a JVM module. The
   contract, DQ and parity checks (`lineage gold`) guard gold's shape instead.
-- **Equivalence caveat:** the Scala job could not be run in the environment where this was
-  done, so its real output was never diffed against the Python job's. The evidence is the
-  replayed spec cases, the unchanged gold schema, the lineage parity guard (recomputed
-  groups equal gold groups), the DQ suites over gold and the dbt tests. A seeded run
-  (`SEED=42`) from the old jar, if one exists, is the definitive comparison.
+- **Equivalence, checked after the fact:** the original Scala sources (taken from the commit
+  before deletion) were compiled with the Scala compiler bundled in PySpark (2.13.17, not
+  sbt's 2.13.16) and run on the same seeded data (`EVENTS=2000 SEED=42 CORRUPT_PCT=2`).
+  Schema identical, 178 rows each, no row present on only one side (ignoring `computed_at`
+  and `run_id`), and matching metrics rows. That is one seeded dataset, not every edge case.
 - Databricks mapping changes from a jar task to a Python task.
