@@ -31,6 +31,12 @@ GRANTS_PATH = Path(__file__).resolve().parent / "grants.yaml"
 # columns aren't individually taggable (the whole payload is treated as
 # restricted — see the compliance matrix).
 TAGGED_CATALOG_SCHEMA = "silver.commerce"
+SALESFORCE_CATALOG_SCHEMA = "silver.salesforce"
+
+
+def tag_schema(contract_name: str) -> str:
+    """Unity Catalog schema holding a contract's silver table."""
+    return SALESFORCE_CATALOG_SCHEMA if contract_name.startswith("sf_") else TAGGED_CATALOG_SCHEMA
 
 
 def render_pii_tag_sql() -> str:
@@ -47,7 +53,7 @@ def render_pii_tag_sql() -> str:
             if not field.pii:
                 continue
             lines.append(
-                f"ALTER TABLE {TAGGED_CATALOG_SCHEMA}.{name} "
+                f"ALTER TABLE {tag_schema(name)}.{name} "
                 f"ALTER COLUMN {field.name} "
                 f"SET TAGS ('pii' = 'true', 'pii_category' = '{field.pii_category}');"
             )

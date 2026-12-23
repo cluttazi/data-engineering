@@ -51,6 +51,26 @@ class EntityConfig(BaseModel):
     scd: ScdStrategy
 
 
+class SalesforceEntityConfig(EntityConfig):
+    """A Salesforce-derived silver table; ``sobject`` is the SObject API name."""
+
+    sobject: str
+
+
+class SalesforceConfig(BaseModel):
+    """Optional second source system; kept apart from ``entities`` so the
+    commerce pipeline (and its deterministic demo numbers) never sees it."""
+
+    landing_dir: Path
+    entities: list[SalesforceEntityConfig] = Field(min_length=1)
+
+    def entity(self, name: str) -> SalesforceEntityConfig:
+        for entity in self.entities:
+            if entity.name == name:
+                return entity
+        raise KeyError(f"unknown salesforce entity {name!r}")
+
+
 class SparkConfig(BaseModel):
     driver_memory: str = "3g"
     shuffle_partitions: int = 8
@@ -62,6 +82,7 @@ class LakehouseConfig(BaseModel):
     storage: StorageConfig
     entities: list[EntityConfig] = Field(min_length=1)
     spark: SparkConfig = SparkConfig()
+    salesforce: SalesforceConfig | None = None
 
     def entity(self, name: str) -> EntityConfig:
         for entity in self.entities:
@@ -91,6 +112,8 @@ def load_config(config_path: Path = DEFAULT_CONFIG_PATH) -> LakehouseConfig:
     root = Path(os.environ.get("LAKEHOUSE_ROOT", str(_REPO_ROOT)))
     config.source.cdc_landing_dir = _resolve(root, config.source.cdc_landing_dir)
     config.source.batch_landing_dir = _resolve(root, config.source.batch_landing_dir)
+    if config.salesforce is not None:
+        config.salesforce.landing_dir = _resolve(root, config.salesforce.landing_dir)
     storage = config.storage
     storage.lakehouse_root = _resolve(root, storage.lakehouse_root)
     storage.checkpoints_dir = _resolve(root, storage.checkpoints_dir)

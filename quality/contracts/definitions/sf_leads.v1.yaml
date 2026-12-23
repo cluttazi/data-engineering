@@ -1,0 +1,47 @@
+contract: sf_leads
+version: 1
+owner: crm-platform@example.com
+description: >
+  Salesforce Lead records reconstructed from Change Data Capture events.
+  Pre-customer pipeline data; people data, silver access is restricted.
+primary_key: [sf_id]
+event_time_field: last_modified_at
+sla:
+  freshness_hours: 24
+fields:
+  - name: sf_id
+    type: string
+    nullable: false
+    description: 18-character Salesforce record Id (00Q...).
+  - name: first_name
+    type: string
+    nullable: true
+    pii: true
+    pii_category: direct_identifier
+  - name: last_name
+    type: string
+    nullable: false
+    pii: true
+    pii_category: direct_identifier
+  - name: company
+    type: string
+    nullable: false
+  - name: email
+    type: string
+    nullable: true
+    pii: true
+    pii_category: direct_identifier
+  - name: status
+    type: string
+    nullable: false
+    allowed_values: [Open, Working, Qualified, Converted, Unqualified]
+  - name: lead_source
+    type: string
+    nullable: true
+    allowed_values: [Web, Referral, Event, Partner]
+  - name: created_at
+    type: timestamp
+    nullable: false
+  - name: last_modified_at
+    type: timestamp
+    nullable: false

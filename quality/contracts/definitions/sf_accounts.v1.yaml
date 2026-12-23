@@ -1,0 +1,49 @@
+contract: sf_accounts
+version: 1
+owner: crm-platform@example.com
+description: >
+  Salesforce Account records reconstructed from Change Data Capture events.
+  `customer_id` is the external-id field (Customer_Id__c) linking an Account
+  to a commerce customer (CUST-*); it is null for prospects and partners.
+primary_key: [sf_id]
+event_time_field: last_modified_at
+sla:
+  freshness_hours: 24
+fields:
+  - name: sf_id
+    type: string
+    nullable: false
+    description: 18-character Salesforce record Id (001...).
+  - name: name
+    type: string
+    nullable: false
+  - name: industry
+    type: string
+    nullable: true
+  - name: billing_city
+    type: string
+    nullable: true
+    pii: true
+    pii_category: quasi_identifier
+  - name: phone
+    type: string
+    nullable: true
+    pii: true
+    pii_category: direct_identifier
+  - name: account_type
+    type: string
+    nullable: false
+    allowed_values: [customer, prospect, partner]
+  - name: annual_revenue
+    type: decimal(18,2)
+    nullable: true
+  - name: customer_id
+    type: string
+    nullable: true
+    description: External id Customer_Id__c (CUST-*); link to commerce customers.
+  - name: created_at
+    type: timestamp
+    nullable: false
+  - name: last_modified_at
+    type: timestamp
+    nullable: false

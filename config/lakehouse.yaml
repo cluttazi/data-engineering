@@ -40,6 +40,16 @@ entities:
     primary_key: return_id
     scd: type2
 
+# Second source system (opt-in; see ingestion/salesforce_simulator/README.md).
+# Deliberately NOT part of `entities`: the commerce pipeline never reads it.
+salesforce:
+  landing_dir: data/landing/salesforce
+  entities:
+    - {name: sf_accounts, sobject: Account, primary_key: sf_id, scd: type2}
+    - {name: sf_contacts, sobject: Contact, primary_key: sf_id, scd: type2}
+    - {name: sf_opportunities, sobject: Opportunity, primary_key: sf_id, scd: type2}
+    - {name: sf_leads, sobject: Lead, primary_key: sf_id, scd: type2}
+
 spark:
   driver_memory: 3g
   shuffle_partitions: 8

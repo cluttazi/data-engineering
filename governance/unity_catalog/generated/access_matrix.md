@@ -22,4 +22,14 @@ PII inventory (derived from contracts):
 | orders | ship_to_city | quasi_identifier |
 | return_requests | amount | financial |
 | return_requests | fraud_score | sensitive |
+| sf_accounts | billing_city | quasi_identifier |
+| sf_accounts | phone | direct_identifier |
+| sf_contacts | first_name | direct_identifier |
+| sf_contacts | last_name | direct_identifier |
+| sf_contacts | email | direct_identifier |
+| sf_contacts | phone | direct_identifier |
+| sf_leads | first_name | direct_identifier |
+| sf_leads | last_name | direct_identifier |
+| sf_leads | email | direct_identifier |
+| sf_opportunities | amount | financial |
 | subscriptions | store_credit | financial |

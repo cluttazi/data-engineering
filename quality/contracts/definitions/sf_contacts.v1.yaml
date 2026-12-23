@@ -1,0 +1,48 @@
+contract: sf_contacts
+version: 1
+owner: crm-platform@example.com
+description: >
+  Salesforce Contact records reconstructed from Change Data Capture events.
+  People data: silver access is restricted to the data-engineers group.
+primary_key: [sf_id]
+event_time_field: last_modified_at
+sla:
+  freshness_hours: 24
+fields:
+  - name: sf_id
+    type: string
+    nullable: false
+    description: 18-character Salesforce record Id (003...).
+  - name: account_id
+    type: string
+    nullable: true
+    description: Parent Account Id (001...); null for private contacts.
+  - name: first_name
+    type: string
+    nullable: true
+    pii: true
+    pii_category: direct_identifier
+  - name: last_name
+    type: string
+    nullable: false
+    pii: true
+    pii_category: direct_identifier
+  - name: email
+    type: string
+    nullable: true
+    pii: true
+    pii_category: direct_identifier
+  - name: phone
+    type: string
+    nullable: true
+    pii: true
+    pii_category: direct_identifier
+  - name: title
+    type: string
+    nullable: true
+  - name: created_at
+    type: timestamp
+    nullable: false
+  - name: last_modified_at
+    type: timestamp
+    nullable: false

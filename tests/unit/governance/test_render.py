@@ -6,6 +6,7 @@ from governance.unity_catalog.render import (
     GENERATED_DIR,
     render_access_matrix,
     render_pii_tag_sql,
+    tag_schema,
 )
 from quality.contracts.loader import load_contracts
 
@@ -14,7 +15,7 @@ def test_pii_sql_covers_every_contract_pii_field() -> None:
     sql = render_pii_tag_sql()
     for name, contract in load_contracts().items():
         for field in contract.pii_fields:
-            assert f"silver.commerce.{name} ALTER COLUMN {field.name}" in sql
+            assert f"{tag_schema(name)}.{name} ALTER COLUMN {field.name}" in sql
             assert f"'pii_category' = '{field.pii_category}'" in sql
     assert "GENERATED" in sql  # do-not-edit marker present
 

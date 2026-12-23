@@ -16,5 +16,23 @@ ALTER TABLE silver.commerce.orders ALTER COLUMN ship_to_city SET TAGS ('pii' = '
 ALTER TABLE silver.commerce.return_requests ALTER COLUMN amount SET TAGS ('pii' = 'true', 'pii_category' = 'financial');
 ALTER TABLE silver.commerce.return_requests ALTER COLUMN fraud_score SET TAGS ('pii' = 'true', 'pii_category' = 'sensitive');
 
+-- sf_accounts (contract v1)
+ALTER TABLE silver.salesforce.sf_accounts ALTER COLUMN billing_city SET TAGS ('pii' = 'true', 'pii_category' = 'quasi_identifier');
+ALTER TABLE silver.salesforce.sf_accounts ALTER COLUMN phone SET TAGS ('pii' = 'true', 'pii_category' = 'direct_identifier');
+
+-- sf_contacts (contract v1)
+ALTER TABLE silver.salesforce.sf_contacts ALTER COLUMN first_name SET TAGS ('pii' = 'true', 'pii_category' = 'direct_identifier');
+ALTER TABLE silver.salesforce.sf_contacts ALTER COLUMN last_name SET TAGS ('pii' = 'true', 'pii_category' = 'direct_identifier');
+ALTER TABLE silver.salesforce.sf_contacts ALTER COLUMN email SET TAGS ('pii' = 'true', 'pii_category' = 'direct_identifier');
+ALTER TABLE silver.salesforce.sf_contacts ALTER COLUMN phone SET TAGS ('pii' = 'true', 'pii_category' = 'direct_identifier');
+
+-- sf_leads (contract v1)
+ALTER TABLE silver.salesforce.sf_leads ALTER COLUMN first_name SET TAGS ('pii' = 'true', 'pii_category' = 'direct_identifier');
+ALTER TABLE silver.salesforce.sf_leads ALTER COLUMN last_name SET TAGS ('pii' = 'true', 'pii_category' = 'direct_identifier');
+ALTER TABLE silver.salesforce.sf_leads ALTER COLUMN email SET TAGS ('pii' = 'true', 'pii_category' = 'direct_identifier');
+
+-- sf_opportunities (contract v1)
+ALTER TABLE silver.salesforce.sf_opportunities ALTER COLUMN amount SET TAGS ('pii' = 'true', 'pii_category' = 'financial');
+
 -- subscriptions (contract v1)
 ALTER TABLE silver.commerce.subscriptions ALTER COLUMN store_credit SET TAGS ('pii' = 'true', 'pii_category' = 'financial');

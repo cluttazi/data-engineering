@@ -1,0 +1,44 @@
+contract: sf_opportunities
+version: 1
+owner: crm-platform@example.com
+description: >
+  Salesforce Opportunity records reconstructed from Change Data Capture
+  events. `subscription_id` is the external-id field (Subscription_Id__c)
+  linking a closed-won opportunity to a commerce subscription (SUB-*).
+primary_key: [sf_id]
+event_time_field: last_modified_at
+sla:
+  freshness_hours: 24
+fields:
+  - name: sf_id
+    type: string
+    nullable: false
+    description: 18-character Salesforce record Id (006...).
+  - name: account_id
+    type: string
+    nullable: false
+  - name: name
+    type: string
+    nullable: false
+  - name: stage_name
+    type: string
+    nullable: false
+    allowed_values: [Prospecting, Qualification, Proposal, Negotiation, Closed Won, Closed Lost]
+  - name: amount
+    type: decimal(18,2)
+    nullable: false
+    pii: true
+    pii_category: financial
+  - name: close_date
+    type: date
+    nullable: false
+  - name: subscription_id
+    type: string
+    nullable: true
+    description: External id Subscription_Id__c (SUB-*); link to commerce subscriptions.
+  - name: created_at
+    type: timestamp
+    nullable: false
+  - name: last_modified_at
+    type: timestamp
+    nullable: false

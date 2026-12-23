@@ -30,7 +30,7 @@ cloud credentials, no network after the first run.
 
 | Command | Purpose | Typical time |
 |---|---|---|
-| `make test-fast` | Tests that need no JVM (110 tests) | ~15 s |
+| `make test-fast` | Tests that need no JVM (116 tests) | ~15 s |
 | `make test` | All pytest, incl. Spark integration (176 tests) | ~15 min |
 | `make lint` | `ruff check` + `ruff format --check` + `mypy` (strict) | ~20 s |
 | `make compat` | Contract version compatibility check | ~1 s |
@@ -54,6 +54,7 @@ Actions or other hosted CI.
 | `config/lakehouse.yaml` | Storage paths, the entity list (PK + SCD strategy), Spark settings | YAML |
 | `pipelines/common/` | Config loader + Spark session factory (the only shared import) | Python |
 | `ingestion/cdc_simulator/` | Seeded domain model (`domain.py`), event mix (`simulator.py`), envelope, file/Kafka sinks | Python |
+| `ingestion/salesforce_simulator/` | Seeded Salesforce CDC simulator (partial updates, GAP/duplicate/late events); `make salesforce-cdc`; opt-in second source, see its README | Python |
 | `ingestion/batch_landing/` | Generators for `stores` (CSV), `products` (JSON), `fx_rates` (Parquet) | Python |
 | `pipelines/bronze/` | `job.py` CDC streaming + quarantine; `copy_into.py` batch file ledger; `sources.py` file/Kafka transport | Python |
 | `pipelines/silver/` | `enforcement.py` contract checks, `scd2.py` MERGE logic, `job.py`, `export_for_dbt.py` | Python |

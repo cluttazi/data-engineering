@@ -29,7 +29,16 @@ BASE: dict[str, Any] = {
 
 def test_all_repo_contracts_load_and_compile() -> None:
     contracts = load_contracts(DEFINITIONS_DIR)
-    assert set(contracts) == {"customers", "subscriptions", "orders", "return_requests"}
+    assert set(contracts) == {
+        "customers",
+        "subscriptions",
+        "orders",
+        "return_requests",
+        "sf_accounts",
+        "sf_contacts",
+        "sf_opportunities",
+        "sf_leads",
+    }
     for contract in contracts.values():
         struct = to_struct_type(contract)
         assert len(struct.fields) == len(contract.fields)
